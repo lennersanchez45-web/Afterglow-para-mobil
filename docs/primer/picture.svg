@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" width="1000" height="420" role="img" aria-label="How a picture is built: surroundings, surfaces, half-size helpers, lighting, lens and film" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>How a picture is built: surroundings, surfaces, half-size helpers, lighting, lens and film</title>
+<defs><marker id="h0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#bfb4d6"/></marker><linearGradient id="dusk" x1="0" x2="1"><stop offset="0" stop-color="#ff9a55"/><stop offset=".5" stop-color="#ff5f95"/><stop offset="1" stop-color="#a58bff"/></linearGradient></defs>
+<rect width="1000" height="420" rx="14" fill="#15121f"/>
+<rect x="24" y="70" width="172" height="250" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<circle cx="110" cy="70" r="18" fill="#ff9a55"/>
+<text x="110" y="76" font-size="17" fill="#15121f" text-anchor="middle" font-weight="600" >1</text>
+<text x="110" y="122" font-size="18" fill="#f5effc" text-anchor="middle" font-weight="600" >Surroundings</text>
+<text x="110" y="158" font-size="15" fill="#bfb4d6" text-anchor="middle" >Sky and clouds</text>
+<text x="110" y="183" font-size="15" fill="#bfb4d6" text-anchor="middle" >Sun shadows</text>
+<text x="110" y="208" font-size="15" fill="#bfb4d6" text-anchor="middle" >Bounced light</text>
+<text x="110" y="233" font-size="15" fill="#bfb4d6" text-anchor="middle" >Reflections around</text>
+<text x="110" y="258" font-size="15" fill="#bfb4d6" text-anchor="middle" >the car</text>
+<text x="110" y="302" font-size="14" fill="#ff9a55" text-anchor="middle" >prepared, reused</text>
+<rect x="219" y="70" width="172" height="250" rx="10" fill="#231e34" stroke="#ff5f95" stroke-width="1.6"/>
+<circle cx="305" cy="70" r="18" fill="#ff5f95"/>
+<text x="305" y="76" font-size="17" fill="#15121f" text-anchor="middle" font-weight="600" >2</text>
+<text x="305" y="122" font-size="18" fill="#f5effc" text-anchor="middle" font-weight="600" >Surfaces</text>
+<text x="305" y="158" font-size="15" fill="#bfb4d6" text-anchor="middle" >For every pixel:</text>
+<text x="305" y="183" font-size="15" fill="#bfb4d6" text-anchor="middle" >own colour</text>
+<text x="305" y="208" font-size="15" fill="#bfb4d6" text-anchor="middle" >direction it faces</text>
+<text x="305" y="233" font-size="15" fill="#bfb4d6" text-anchor="middle" >material</text>
+<text x="305" y="258" font-size="15" fill="#bfb4d6" text-anchor="middle" >movement, distance</text>
+<text x="305" y="302" font-size="14" fill="#ff5f95" text-anchor="middle" >no light yet</text>
+<path d="M196 195H214" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="414" y="70" width="172" height="250" rx="10" fill="#231e34" stroke="#a58bff" stroke-width="1.6"/>
+<circle cx="500" cy="70" r="18" fill="#a58bff"/>
+<text x="500" y="76" font-size="17" fill="#15121f" text-anchor="middle" font-weight="600" >3</text>
+<text x="500" y="122" font-size="18" fill="#f5effc" text-anchor="middle" font-weight="600" >Helpers</text>
+<text x="500" y="158" font-size="15" fill="#bfb4d6" text-anchor="middle" >Dark corners</text>
+<text x="500" y="183" font-size="15" fill="#bfb4d6" text-anchor="middle" >Road reflections</text>
+<text x="500" y="208" font-size="15" fill="#bfb4d6" text-anchor="middle" >Light in the air</text>
+<text x="500" y="233" font-size="15" fill="#bfb4d6" text-anchor="middle" >Which lamps reach</text>
+<text x="500" y="258" font-size="15" fill="#bfb4d6" text-anchor="middle" >which spot</text>
+<text x="500" y="302" font-size="14" fill="#a58bff" text-anchor="middle" >mostly half size</text>
+<path d="M391 195H409" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="609" y="70" width="172" height="250" rx="10" fill="#231e34" stroke="#4fd4ff" stroke-width="1.6"/>
+<circle cx="695" cy="70" r="18" fill="#4fd4ff"/>
+<text x="695" y="76" font-size="17" fill="#15121f" text-anchor="middle" font-weight="600" >4</text>
+<text x="695" y="122" font-size="18" fill="#f5effc" text-anchor="middle" font-weight="600" >Lighting</text>
+<text x="695" y="158" font-size="15" fill="#bfb4d6" text-anchor="middle" >Sun, sky, lamps</text>
+<text x="695" y="183" font-size="15" fill="#bfb4d6" text-anchor="middle" >Bounced light</text>
+<text x="695" y="208" font-size="15" fill="#bfb4d6" text-anchor="middle" >Reflections</text>
+<text x="695" y="233" font-size="15" fill="#bfb4d6" text-anchor="middle" >Car windows</text>
+<text x="695" y="258" font-size="15" fill="#bfb4d6" text-anchor="middle" >Smoke, rain, fire</text>
+<text x="695" y="302" font-size="14" fill="#4fd4ff" text-anchor="middle" >real brightness, HDR</text>
+<path d="M586 195H604" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="804" y="70" width="172" height="250" rx="10" fill="#231e34" stroke="#5fe3b0" stroke-width="1.6"/>
+<circle cx="890" cy="70" r="18" fill="#5fe3b0"/>
+<text x="890" y="76" font-size="17" fill="#15121f" text-anchor="middle" font-weight="600" >5</text>
+<text x="890" y="122" font-size="18" fill="#f5effc" text-anchor="middle" font-weight="600" >Lens and film</text>
+<text x="890" y="158" font-size="15" fill="#bfb4d6" text-anchor="middle" >Steady and sharpen</text>
+<text x="890" y="183" font-size="15" fill="#bfb4d6" text-anchor="middle" >Motion blur</text>
+<text x="890" y="208" font-size="15" fill="#bfb4d6" text-anchor="middle" >Glow, lens flare</text>
+<text x="890" y="233" font-size="15" fill="#bfb4d6" text-anchor="middle" >Exposure</text>
+<text x="890" y="258" font-size="15" fill="#bfb4d6" text-anchor="middle" >Drops, film grain</text>
+<text x="890" y="302" font-size="14" fill="#5fe3b0" text-anchor="middle" >to the screen</text>
+<path d="M781 195H799" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M890 320V356Q890 368 878 368H512Q500 368 500 356V328" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)" stroke-dasharray="6 5"/>
+<text x="695" y="392" font-size="14" fill="#bfb4d6" text-anchor="middle" >the finished picture helps the next one: steadier edges, reflections</text>
+</svg>

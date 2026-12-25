@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" role="img" aria-label="How sound is made: 26 numbers and events feed engine, tyres, nitro, world and music, which pass through the room and a limiter to the speakers" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>How sound is made: 26 numbers and events feed engine, tyres, nitro, world and music, which pass through the room and a limiter to the speakers</title>
+<defs><marker id="h0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#bfb4d6"/></marker><marker id="h1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5fe3b0"/></marker><linearGradient id="dusk" x1="0" x2="1"><stop offset="0" stop-color="#ff9a55"/><stop offset=".5" stop-color="#ff5f95"/><stop offset="1" stop-color="#a58bff"/></linearGradient></defs>
+<rect width="1000" height="440" rx="14" fill="#15121f"/>
+<rect x="24" y="150" width="178" height="124" rx="10" fill="#231e34" stroke="#4fd4ff" stroke-width="1.6"/>
+<text x="40" y="179" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >From the game</text>
+<text x="40" y="203" font-size="15" fill="#bfb4d6" text-anchor="start" >26 numbers: revs,</text>
+<text x="40" y="224" font-size="15" fill="#bfb4d6" text-anchor="start" >slide, rain, tunnel …</text>
+<text x="40" y="245" font-size="15" fill="#bfb4d6" text-anchor="start" >and events</text>
+<rect x="276" y="24" width="290" height="66" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="292" y="51" font-size="17" fill="#f5effc" text-anchor="start" font-weight="600" >Engine</text>
+<text x="292" y="74" font-size="15" fill="#bfb4d6" text-anchor="start" >every ignition made on its own</text>
+<path d="M202 212C240 212 234 57 270 57" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M566 57C604 57 600 153 634 153" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="276" y="104" width="290" height="66" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="292" y="131" font-size="17" fill="#f5effc" text-anchor="start" font-weight="600" >Tyres</text>
+<text x="292" y="154" font-size="15" fill="#bfb4d6" text-anchor="start" >rubber that sticks and slips</text>
+<path d="M202 212C240 212 234 137 270 137" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M566 137C604 137 600 153 634 153" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="276" y="184" width="290" height="66" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="292" y="211" font-size="17" fill="#f5effc" text-anchor="start" font-weight="600" >Turbo, wind, nitro</text>
+<text x="292" y="234" font-size="15" fill="#bfb4d6" text-anchor="start" >air and fire</text>
+<path d="M202 212C240 212 234 217 270 217" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M566 217C604 217 600 153 634 153" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="276" y="264" width="290" height="66" rx="10" fill="#231e34" stroke="#ff5f95" stroke-width="1.6"/>
+<text x="292" y="291" font-size="17" fill="#f5effc" text-anchor="start" font-weight="600" >World</text>
+<text x="292" y="314" font-size="15" fill="#bfb4d6" text-anchor="start" >knocks, traffic, rain, thunder</text>
+<path d="M202 212C240 212 234 297 270 297" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M566 297C604 297 600 153 634 153" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="276" y="344" width="290" height="66" rx="10" fill="#231e34" stroke="#a58bff" stroke-width="1.6"/>
+<text x="292" y="371" font-size="17" fill="#f5effc" text-anchor="start" font-weight="600" >Music</text>
+<text x="292" y="394" font-size="15" fill="#bfb4d6" text-anchor="start" >drum and bass, written as you drive</text>
+<path d="M202 212C240 212 234 377 270 377" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<rect x="640" y="96" width="150" height="114" rx="10" fill="#231e34" stroke="#5fe3b0" stroke-width="1.6"/>
+<text x="656" y="125" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Place</text>
+<text x="656" y="149" font-size="15" fill="#bfb4d6" text-anchor="start" >A tunnel rings,</text>
+<text x="656" y="170" font-size="15" fill="#bfb4d6" text-anchor="start" >open country</text>
+<text x="656" y="191" font-size="15" fill="#bfb4d6" text-anchor="start" >swallows it</text>
+<rect x="840" y="176" width="136" height="114" rx="10" fill="#231e34" stroke="#5fe3b0" stroke-width="1.6"/>
+<text x="856" y="205" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Mix</text>
+<text x="856" y="229" font-size="15" fill="#bfb4d6" text-anchor="start" >Volumes, and a</text>
+<text x="856" y="250" font-size="15" fill="#bfb4d6" text-anchor="start" >limiter against</text>
+<text x="856" y="271" font-size="15" fill="#bfb4d6" text-anchor="start" >clipping</text>
+<path d="M790 153C822 153 806 220 834 220" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M566 377H700C790 377 780 250 834 250" fill="none" stroke="#bfb4d6" stroke-width="2" marker-end="url(#h0)"/>
+<path d="M908 290V344" fill="none" stroke="#5fe3b0" stroke-width="2" marker-end="url(#h1)"/>
+<text x="908" y="368" font-size="16" fill="#f5effc" text-anchor="middle" font-weight="600" >speakers</text>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" width="1000" height="610" role="img" aria-label="Map of the project: Blender scripts build model packs, the Rust engine has a core, a renderer and a sound part, and thin shells run it in the browser and in the recorder" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Map of the project: Blender scripts build model packs, the Rust engine has a core, a renderer and a sound part, and thin shells run it in the browser and in the recorder</title>
+<defs><marker id="h0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff9a55"/></marker><marker id="h1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff5f95"/></marker><marker id="h2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4fd4ff"/></marker><linearGradient id="dusk" x1="0" x2="1"><stop offset="0" stop-color="#ff9a55"/><stop offset=".5" stop-color="#ff5f95"/><stop offset="1" stop-color="#a58bff"/></linearGradient></defs>
+<rect width="1000" height="610" rx="14" fill="#15121f"/>
+<text x="40" y="38" font-size="15" fill="#bfb4d6" text-anchor="start" >Workshop, used only when a model or sound changes</text>
+<rect x="40" y="54" width="240" height="104" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="56" y="83" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Finished packs</text>
+<text x="56" y="107" font-size="15" fill="#bfb4d6" text-anchor="start" >Models and textures</text>
+<text x="56" y="144" font-size="14" fill="#ff9a55" text-anchor="start" style="font-family:ui-monospace,Menlo,Consolas,monospace">assets</text>
+<rect x="380" y="54" width="240" height="104" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="396" y="83" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Blender scripts</text>
+<text x="396" y="107" font-size="15" fill="#bfb4d6" text-anchor="start" >Cars, city, trees, tunnel</text>
+<text x="396" y="144" font-size="14" fill="#ff9a55" text-anchor="start" style="font-family:ui-monospace,Menlo,Consolas,monospace">tools/blender</text>
+<rect x="720" y="54" width="240" height="104" rx="10" fill="#231e34" stroke="#ff9a55" stroke-width="1.6"/>
+<text x="736" y="83" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Engine measurements</text>
+<text x="736" y="107" font-size="15" fill="#bfb4d6" text-anchor="start" >Real engines, as numbers</text>
+<text x="736" y="144" font-size="14" fill="#ff9a55" text-anchor="start" style="font-family:ui-monospace,Menlo,Consolas,monospace">tools/engines</text>
+<path d="M380 106H286" fill="none" stroke="#ff9a55" stroke-width="2" marker-end="url(#h0)"/>
+<text x="333" y="96" font-size="14" fill="#bfb4d6" text-anchor="middle" >builds</text>
+<rect x="20" y="214" width="960" height="172" rx="14" fill="#1b1729" stroke="#4a4166"/>
+<text x="500" y="242" font-size="15" fill="#bfb4d6" text-anchor="middle" >The engine, written in Rust</text>
+<rect x="40" y="256" width="240" height="112" rx="10" fill="#231e34" stroke="#ff5f95" stroke-width="1.6"/>
+<text x="56" y="285" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Renderer</text>
+<text x="56" y="309" font-size="15" fill="#bfb4d6" text-anchor="start" >Light, shadows, reflections,</text>
+<text x="56" y="330" font-size="15" fill="#bfb4d6" text-anchor="start" >smoke, lens and film</text>
+<rect x="380" y="256" width="240" height="112" rx="10" fill="#3a2140" stroke="#ff5f95" stroke-width="1.6"/>
+<text x="396" y="285" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Core</text>
+<text x="396" y="309" font-size="15" fill="#bfb4d6" text-anchor="start" >The game itself: driving,</text>
+<text x="396" y="330" font-size="15" fill="#bfb4d6" text-anchor="start" >road, traffic, score</text>
+<rect x="720" y="256" width="240" height="112" rx="10" fill="#231e34" stroke="#ff5f95" stroke-width="1.6"/>
+<text x="736" y="285" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Sound</text>
+<text x="736" y="309" font-size="15" fill="#bfb4d6" text-anchor="start" >Engines, tyres, weather,</text>
+<text x="736" y="330" font-size="15" fill="#bfb4d6" text-anchor="start" >music</text>
+<text x="264" y="356" font-size="14" fill="#ff5f95" text-anchor="end" style="font-family:ui-monospace,Menlo,Consolas,monospace">crates/render</text>
+<text x="604" y="356" font-size="14" fill="#ff5f95" text-anchor="end" style="font-family:ui-monospace,Menlo,Consolas,monospace">crates/core</text>
+<text x="944" y="356" font-size="14" fill="#ff5f95" text-anchor="end" style="font-family:ui-monospace,Menlo,Consolas,monospace">crates/audio</text>
+<path d="M380 312H286" fill="none" stroke="#ff5f95" stroke-width="2" marker-end="url(#h1)"/>
+<text x="333" y="282" font-size="14" fill="#bfb4d6" text-anchor="middle" >state of</text>
+<text x="333" y="299" font-size="14" fill="#bfb4d6" text-anchor="middle" >the world</text>
+<path d="M620 312H714" fill="none" stroke="#ff5f95" stroke-width="2" marker-end="url(#h1)"/>
+<text x="667" y="282" font-size="14" fill="#bfb4d6" text-anchor="middle" >26 numbers,</text>
+<text x="667" y="299" font-size="14" fill="#bfb4d6" text-anchor="middle" >events</text>
+<path d="M160 158V250" fill="none" stroke="#ff9a55" stroke-width="2" marker-end="url(#h0)"/>
+<text x="172" y="194" font-size="14" fill="#bfb4d6" text-anchor="start" >loaded at start</text>
+<path d="M840 158V250" fill="none" stroke="#ff9a55" stroke-width="2" marker-end="url(#h0)"/>
+<text x="852" y="194" font-size="14" fill="#bfb4d6" text-anchor="start" >fitted once</text>
+<text x="40" y="584" font-size="15" fill="#bfb4d6" text-anchor="start" >Where it runs</text>
+<rect x="40" y="452" width="240" height="104" rx="10" fill="#231e34" stroke="#4fd4ff" stroke-width="1.6"/>
+<text x="56" y="481" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Browser game</text>
+<text x="56" y="505" font-size="15" fill="#bfb4d6" text-anchor="start" >Page, menus, meters</text>
+<text x="56" y="542" font-size="14" fill="#4fd4ff" text-anchor="start" style="font-family:ui-monospace,Menlo,Consolas,monospace">crates/web + web</text>
+<rect x="380" y="452" width="240" height="104" rx="10" fill="#231e34" stroke="#4fd4ff" stroke-width="1.6"/>
+<text x="396" y="481" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >Recorder</text>
+<text x="396" y="505" font-size="15" fill="#bfb4d6" text-anchor="start" >Films and stills on a Mac</text>
+<text x="396" y="542" font-size="14" fill="#4fd4ff" text-anchor="start" style="font-family:ui-monospace,Menlo,Consolas,monospace">crates/shot</text>
+<rect x="720" y="452" width="240" height="104" rx="10" fill="#231e34" stroke="#4fd4ff" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="736" y="481" font-size="18" fill="#f5effc" text-anchor="start" font-weight="600" >iPhone and Mac app</text>
+<text x="736" y="505" font-size="15" fill="#bfb4d6" text-anchor="start" >Planned, not started</text>
+<path d="M160 386V446" fill="none" stroke="#4fd4ff" stroke-width="2" marker-end="url(#h2)"/>
+<text x="172" y="422" font-size="14" fill="#bfb4d6" text-anchor="start" >WebAssembly, WebGPU</text>
+<path d="M500 386V446" fill="none" stroke="#4fd4ff" stroke-width="2" marker-end="url(#h2)"/>
+<text x="512" y="422" font-size="14" fill="#bfb4d6" text-anchor="start" >Metal</text>
+<path d="M840 386V446" fill="none" stroke="#4fd4ff" stroke-width="2" marker-end="url(#h2)" stroke-dasharray="6 5"/>
+<text x="852" y="422" font-size="14" fill="#bfb4d6" text-anchor="start" >Metal</text>
+</svg>
