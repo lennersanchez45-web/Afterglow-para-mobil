@@ -1,0 +1,29 @@
+# Built from source
+/target/
+/dist/
+__pycache__/
+*.pyc
+
+# Blender's own backups
+*.blend1
+
+# Films and stills: gigabytes, and many clips are over GitHub's 100 MB per file.
+# The few pictures the README shows are in docs/.
+/media/
+
+# Source scans, 185 MB: `bash tools/scans/fetch.sh` downloads them again
+/tools/scans/model/
+/tools/scans/surface/
+
+# One-off checking scripts, old models and measurements, kept only on this computer
+/attic/
+
+# Personal settings
+.claude/settings.local.json
+.env
+.env.*
+.vscode/
+.idea/
+
+# System
+.DS_Store

@@ -1,0 +1,9 @@
+[package]
+name = "afterglow-core"
+edition.workspace = true
+version.workspace = true
+description = "Platform-free game simulation: track, vehicle, scoring, world generation, progression."
+
+[dependencies]
+glam.workspace = true
+bytemuck.workspace = true

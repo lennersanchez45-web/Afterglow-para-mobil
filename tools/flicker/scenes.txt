@@ -1,0 +1,15 @@
+coast coast 12 7
+pass pass 12 22 PLAN=tools/runs/pass-22-nocturne.plan
+pass2 pass 25 22 PLAN=tools/runs/pass-22-nocturne.plan
+tunnel pass 29 22 PLAN=tools/runs/pass-22-nocturne.plan
+city pass 38 22 PLAN=tools/runs/pass-22-nocturne.plan
+rain city 24 12 WEATHER=rain
+bridge bridge 12 9
+slowc coast 1.6 7
+slowr city 1.6 12 WEATHER=rain
+lake coast 18 49 WEATHER=clear
+bay coast 14 22
+nbay coast 20 15 SUN=.05
+storm coast 27 6 WEATHER=storm
+nbrid bridge 8 4 SUN=.2
+fog pass 40 7 WEATHER=mist

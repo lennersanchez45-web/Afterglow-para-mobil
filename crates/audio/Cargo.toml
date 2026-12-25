@@ -1,0 +1,8 @@
+[package]
+name = "afterglow-audio"
+edition.workspace = true
+version.workspace = true
+description = "All sound, synthesised: car, tyres, nitro, impacts, weather and the adaptive score. No dependencies, no I/O: state and events in, stereo out."
+
+[lib]
+crate-type = ["cdylib", "rlib"]

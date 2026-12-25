@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# Model and texture packs
+*.agp binary
+*.agt binary
+*.bin binary
+*.jpg binary
+*.png binary
+*.ttf binary
+
+# Made by tools, not worth reading in a diff
+*.plan linguist-generated -diff
+Cargo.lock linguist-generated

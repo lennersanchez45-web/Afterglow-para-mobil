@@ -1,0 +1,19 @@
+[package]
+name = "afterglow-render"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+afterglow-core = { path = "../core" }
+wgpu = { version = "31", default-features = false, features = ["wgsl", "std"] }
+glam.workspace = true
+bytemuck.workspace = true
+zune-jpeg = "0.5.17"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31", default-features = false, features = ["wgsl", "webgpu"] }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "31", default-features = false, features = ["wgsl", "metal"] }
+
+[dev-dependencies]
+naga = { version = "31", features = ["wgsl-in"] }

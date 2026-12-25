@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>HUD replay</title>
+<link rel=stylesheet href=/web/hud.css>
+<style>html,body{background:transparent!important}</style>
+<script>
+// A clock that only moves when told to, so every frame of the film gets exactly its own moment of every animation.
+let now=0,seed=7;const due=[],born=new Map;
+performance.now=()=>now;
+window.setTimeout=(f,ms=0)=>{due.push([now+ms,f]);return due.length};
+Math.random=()=>{seed=seed*1664525+1013904223>>>0;return seed/4294967296};
+function settle(){for(const a of document.getAnimations()){
+  if(!born.has(a)){born.set(a,now);a.pause()}
+  const end=a.effect.getComputedTiming().endTime,t=now-born.get(a);
+  if(t>=end){born.delete(a);a.finish()}else a.currentTime=t}}
+</script>
+<script type=module>
+const page=new DOMParser().parseFromString(await(await fetch('/web/index.html')).text(),'text/html');
+document.body.append(document.adoptNode(page.getElementById('hud')));document.getElementById('hud').hidden=false;
+await document.fonts.load('40px "Afterglow Display"');await document.fonts.ready;
+const{meters,fresh,on}=await import('/web/hud.js'),log=await(await fetch('/log')).json();let at=0;
+fresh(log.frames[0][0][1]);
+// same order as the page: meters first, then what has just happened
+window.go=async to=>{for(;at<=to&&at<log.frames.length;at++){now+=1000/60;for(let i=due.length;i--;)if(due[i][0]<=now)due.splice(i,1)[0][1]();const[v,e]=log.frames[at];meters(v,1/60);for(let i=0;i<e.length;i+=3)on[e[i]]?.(e[i+1],e[i+2]);settle();await 0}return at};
+window.count=log.frames.length;window.warm=log.warm;window.ready=true;
+</script>

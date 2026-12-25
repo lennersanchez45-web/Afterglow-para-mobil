@@ -1,0 +1,17 @@
+[package]
+name = "afterglow-web"
+edition.workspace = true
+version.workspace = true
+description = "Browser shell: canvas, input and a flat HUD view-model over the shared core and renderer."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+afterglow-core = { path = "../core" }
+afterglow-render = { path = "../render" }
+wgpu = { version = "31", default-features = false, features = ["wgsl", "webgpu", "std"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement", "console", "Performance", "Window"] }

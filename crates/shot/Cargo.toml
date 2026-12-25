@@ -1,0 +1,12 @@
+[package]
+name = "afterglow-shot"
+edition.workspace = true
+version.workspace = true
+description = "Headless capture: plays the game with the autopilot and writes stills or video."
+
+[dependencies]
+afterglow-core = { path = "../core" }
+afterglow-render = { path = "../render" }
+afterglow-audio = { path = "../audio" }
+wgpu = { version = "31", default-features = false, features = ["wgsl", "metal", "std"] }
+pollster = "0.4"

@@ -1,0 +1,63 @@
+# Afterglow
+
+An endless drifting game for the browser. Slide to keep the sun up, link the next drift before the bar burns out, and the multiplier climbs. The road is built anew for every run, through coast, mountain pass, neon city and bridge.
+
+![City](docs/city.jpg)
+
+Written in Rust with its own engine on WebGPU. All sound and music is synthesised in code.
+
+## Play
+
+Needs a browser with WebGPU, such as a recent Chrome.
+
+```sh
+bash tools/build_web.sh                      # builds dist/
+python3 -m http.server 8123 -d dist          # then open http://localhost:8123
+```
+
+| Key | |
+|---|---|
+| Up, Down, Left, Right | Drive, brake, steer |
+| Space | Handbrake: tap to start a slide, hold to lock the rear wheels |
+| Shift | Nitro |
+| C | Camera view |
+| P | Photo Mode |
+| R | Replay, after a run |
+| M | Sound off or on |
+
+## Build
+
+- Rust with the `wasm32-unknown-unknown` target
+- `wasm-bindgen` command line tool, in the version `Cargo.lock` names
+- `wasm-opt` from Binaryen (`FAST=1` skips it)
+
+```sh
+cargo test --release --workspace
+```
+
+Blender is only needed to rebuild the models. The finished packs are in `assets/`. The scans the plants, rocks and ground textures were made from are not in git; `bash tools/scans/fetch.sh` downloads them (185 MB).
+
+## Folders
+
+| | |
+|---|---|
+| `crates/core` | The game itself: car physics, road, scoring, replay. No platform code |
+| `crates/audio` | Engines, tyres, weather and music |
+| `crates/render` | The renderer and its shaders |
+| `crates/web` | The thin layer between the engine and the page |
+| `crates/shot` | Records films and stills without a window |
+| `web` | The page: menus, meters, garage, replay, Photo Mode |
+| `assets` | Finished model and texture packs |
+| `tools` | Build scripts, Blender models, the list of source scans, tools for recording and for checking flicker and engine sound |
+| `docs` | Pictures for this page |
+
+Two folders exist only on the original computer and are not in git: `media` (films and stills) and `attic` (old experiments).
+
+`NEXT.md` holds the working notes and what is still to do.
+
+## Credits
+
+The plant, rock and surface scans listed in `tools/scans/files.txt` are from [Poly Haven](https://polyhaven.com) (CC0). Everything else, cars included, was modelled for this game.
+
+![Coast](docs/coast.jpg)
+![Bridge](docs/bridge.jpg)

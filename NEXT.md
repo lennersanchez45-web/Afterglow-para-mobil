@@ -1,0 +1,116 @@
+# Where this stands (25 Dec 2026)
+
+The six new cars, the new traffic, the new sound, the new sky, sun rays and golden hour are all in the browser game (`dist`).
+Folders: see `README.md`. `media/` (clips, stills, art proposals) and `attic/` (one-off checking scripts, old models) stay out of git. So do the scans: `bash tools/scans/fetch.sh` downloads what is missing.
+Build: `bash tools/build_web.sh`; tests: `cargo test --release --workspace` (39).
+
+## Done on 24 Dec
+- Cars and traffic exported and in the game (`bash tools/build_cars.sh`), studio pictures in `media/stills/studio`.
+- Sound: four stick-slip tyres (`crates/audio/src/tyre.rs`), engines with more lows and mids. Judged by measurement only; needs the owner's ears.
+- Sky: two whole cloud pictures dissolve into each other while drifting (`shaders/clouds.wgsl`, `sky.wgsl`, `Deck` in `crates/render/src/lib.rs`);
+  before, one picture was repainted strip by strip, which looked like a slide moving across.
+- Sun rays: half-resolution light volume with a depth-aware blur (`mist.wgsl`, `fog` in `screen.wgsl`), strength from `Look.beam`.
+- Golden hour: `Game::golden` in `crates/core/src/game.rs`. 20 s on open road under a clear sky, first after 16 s, then 65 s apart; drifting pays 1.5x; event 38.
+- Speed at 3024x1722 Ultra, sharpness .67, constant smoke: medians 12.0-14.3 ms, 95 % under 16.4 ms, worst single frame 17.8 ms.
+
+## Done later on 24 Dec (clip 19, stills 52-61)
+- Rays come only through real gaps: the hills now cast shadow into the air too (`HILL` map, `hill1` in `screen.wgsl`); few steps at night.
+- Distance models rebuilt (`lod.py` overflow), so nothing changes shape on approach. Glow (`post.wgsl`, 4th channel) and film lens flare (`flare0-2`).
+- City puddles: `crates/core/src/puddle.rs` and the identical `pool_at` in `scene.wgsl`; change both together. `Fx::wash` splashes; no sound of its own (the owner found it artificial). Driving is unaffected.
+- Rain on paint and glass: `rained` in `scene.wgsl`, also in `pane.wgsl`. Flying drops and sheets: kinds 6 and 7 in `fx.wgsl`.
+- Fireworks wait for dark.
+- `STILL=1 WARM=80` for photo stills: stops the world for the last 40 frames, otherwise the road shows straight-edged blocks.
+- Real page, 3024x1722 Ultra: coast sharpness .67, no late frames; rainy city holds 60 by drawing at .52 (Auto). The older engine measured within 0.3 ms there.
+- Page query: `stage` and `q` are numbers (`stage=2` is the city).
+
+## Flicker and puddles, 24 Dec (clip 20: before, after, close-up)
+Causes found and fixed, all in `post.wgsl` unless noted:
+- The anti-aliasing took the sub-pixel shift with the wrong sign, so every frame landed a little off. `J = -jitter` is right (a frozen scene must stand still).
+- Motion blur took 9 samples however long it was: a mesh pattern that changed every frame on all that passes fast. Now 9 to 28 by length.
+- Overhead wires and poles lent their movement to the signs behind them; a pixel now remembers which of the two it belongs to (`away`).
+- Lines thinner than a pixel were forgotten whenever a frame missed them (`ridge`). History is kept by surface depth (`trust`) and by how much of the
+  light is the surface's own rather than mirrored (`own`, alpha of the lit picture from `light.wgsl`).
+- Every change of sharpness by Auto wiped the gathered picture; it is handed over now (`targets(.., old)`, `carry` in `lib.rs`).
+- Frozen scenes tremble 2.3-3 times less. In motion the measured gain is smaller (0-13 % by area, bridge none) before the blur fix.
+- Cost: about 0.5 ms of graphics time. City .52, bridge .52, coast .67 with moments at .52; no late frames.
+- Road checked on its own (`flr.py`, `star.py` frozen, `pul.py` frame by frame): dry asphalt and lane lines are steady, only softer than the clean reference.
+  Damp asphalt was not: its wide reflections were sparsely sampled and showed as crawling streaks. `light.wgsl` now shares what the neighbours found (puddles stay
+  sharp), `resolve.wgsl` keeps a little more history (28 instead of 20). Rain, road only: 1.88 -> 1.66. Cost about 0.1-0.2 ms.
+- `pace.rs`: Auto could get stuck at .39 after one hiccup, because an idle chip lowers its clock and reports ~13 ms at any size. Below .50 it may now climb
+  into 14.6 ms (test `comes_back_after_a_hiccup`).
+- Puddles: two free-scattered layers (long pools, gutter pools, small patches), clusters and dry stretches; test `pools_show_no_pattern`.
+- Tools (in `tools/flicker`; films land in `target/flicker`; the .py ones need numpy, Blender's own Python has it; scenes in `scenes.txt`, `now` = the game's shaders): `truth.sh SHADERS scenes` clean reference (HALF=1), `flk.sh BIN TAG scale` films, `flm.py REF scene tags` scores,
+  `sta.py` frozen scenes (STILL=1 W=70), `seq.sh` consecutive frames enlarged, `mk.sh` shader variants, `HOP=.52` changes sharpness in mid-film.
+
+## Lake, neon and wet asphalt, evening of 24 Dec
+- Lake and bay flashed darker in single frames: ambient occlusion (`ao` in `screen.wgsl`) took distant flat water for a crevice through rounding. Water is
+  skipped, and the pixel's own position is computed exactly like its neighbours'. Bay: average jump 1.99 -> 0.06 brightness levels. The clean reference flashed too,
+  so comparing against it hid the fault: look at plain brightness over time as well (`lum.py`).
+- Neon tubes are 4-6 cm thick, thinner than a pixel from afar, and broke into crawling dashes. `tubes` in `lib.rs` marks every straight one with its centre line when the
+  models load; `vs` in `scene.wgsl` keeps it about a pixel wide and dims it to match. The intended stutter of some signs is gone.
+- Wet slopes sparkled: ground and rock get rougher where the bumps vary inside a pixel, and wet soil shines less.
+- Asphalt: crushed stone drawn by `tools/blender/stones.py` (surface layer 12 of `tex.agt`; run it again after `textures.py`), tar joints, drier wheel tracks, damp patches.
+  On wet road the even surface carries the traced reflection; each stone's lean travels in normal.z and material.z (road only!) and bends the lookup in `light.wgsl`
+  (`STONE`, `SPREAD`). Puddles unchanged.
+- Single stones are smaller than a pixel at driving sharpness, so the wet look at speed comes from bigger things: water in blots with crisp outlines (`film`, `damp`),
+  coarse `grit` that fades out near the lens, cracks, straight-edged repairs with a sealed rim (`mend`, `rim`) and iron covers in the city. Always judge the road in a
+  driving frame at `SCALE=.52`, not only in a still.
+- Tail lamps used to throw a hard-edged, far too strong red patch on the road and walls when braking; now a soft lobe (`light.wgsl`).
+- Motion blur halved (`SHUTTER` .24, `MAXB` 14): it had smeared the road. Lens blur in front of the car is weaker in photo views.
+- `Renderer.keep`: the kept frame of a still gets a finer lens blur, otherwise 8K stills show repeated outlines.
+- Browser, about 5.2 million pixels, Ultra, rainy city: usual frame 16.6 ms, slowest 1 in 1,000 about 21 ms, sharpness .67.
+- `WEATHER=rain ./target/release/ace city 34 9 5 420 out.plan` plans a drive for forced rain (rain costs grip). City drive film: plan `city-9-rain-nocturne.plan`, light held at .19.
+- Raindrops nearer than 5 m fade out (`fx.rs`): through a long lens they became thick rods.
+- Clip 20 was filmed before all of this.
+
+## Garage and trailer, night of 24 Dec (stills 80-85, clip 24)
+- Glow: from a low side camera very bright shop signs right behind the car veil its roof (seen while filming, violet car at 16.2 s; shot moved). Possible later: let the glow count less over near surfaces.
+- Garage: menu -> Garage. All six cars stand in one hall; arrows or buttons change car, six paints each, drag turns, wheel zooms, Up/Space revs, Enter drives. Hall in `crates/core/src/garage.rs`,
+  screen in `crates/render/src/garage.rs` and `web/garage.js`, paints and figures in `crates/core/src/meta.rs`. Every car is open for now; unlocking them comes with missions.
+- Fixed while filming: the car's height followed the road with a delay, so it hovered about 10 cm going downhill and sank going uphill. It now stands exactly on the road (test `tyres_stay_on_the_road`),
+  and the shade under body and tyres follows the slope (`car_up` in the frame data, `tread` in `light.wgsl`, applied to all light).
+- Fixed too: every 640 m the last two metres of a road piece showed the whole surface pattern as a striped smear (road, barriers, tunnel walls), and the distant road had an 8 m gap there (`along` in `world.rs`, checked in `world_streams`).
+- Trailer: `WORK=folder SHOT=target/release/afterglow-shot tools/trailer.py film draft|4k [bars...]`, then `cut draft|4k OUT.mp4`, `sheet draft OUT.jpg`. The shot list in that file is the whole edit: every shot starts on a bar.
+  Plans in `tools/runs/trailer`, lettering in `titles` there. The music comes from `target/release/score` (energy per bar). `target/release/bores 40 1300` lists roads with a tunnel.
+- Film cameras of the recorder: `CAM=rig:|body:|drone:|post:` (see `crates/render/src/film.rs`), `SLOW=a>b`, `HALL=` and `LIT=` for the garage, `QUIET=1` car sound only, `KEEPWAV=1`.
+
+## Camera views, replay and Photo Mode, 25 Dec (stills 86-93, clip 25)
+- Views: C or Settings -> Camera (Chase, Low, High, Bonnet; stored as `gfx.v`), `Seat` in `crates/render/src/look.rs`, page method `seat`.
+- Replay: every run is a `Tape` (`crates/core/src/replay.rs`: start values and one input per 1/120 s) and is driven again exactly. `show.rs` picks the best takes (`reel`), `film.rs`
+  is the camera work shared with the trailer, `web/replay.js` the screen. R or the button after a run; P stops it for a photo.
+- Photo Mode: `web/photo.js` (panel, frames, lettering, films, saving) and `crates/render/src/photo.rs` (camera, lens, shutter, scene switches). P from anywhere, also from the title, garage and replay.
+  The run is untouched by it: afterwards every value is the same to the last digit. "Moment" drives the tape again up to 8 s back.
+- A photo gathers up to 60 finished frames; any change starts over, after 160 quiet frames nothing is drawn any more. Saving: up to 3840 on the long side.
+- Rain between lens and car is left out in photos (`clear`): the shutter smeared single drops into flat patches. Ready angles look over the wall where the road leaves no room.
+- Recorder: `VIEW=0..3`, `REPLAY=seconds ONLY=n VERBOSE=1`, `SHOOT="angle=0,lens=85,stop=1.4"`.
+- `tools/pagecam`: the real page in a private windowless Chrome (`hc.mjs` opens it, `f.mjs` takes pictures, `demo.mjs` films the panel; start `recv.py FOLDER` first). One at a time; about 250 frames a second at 1512x860.
+
+## Small things left
+Seen in close photos: the mirrored outline on a bonnet can have a slightly serrated edge (still 88).
+AE86-type front corner and rough edge of its front arch: creased paint under the smoked corner lens; `media/clips/18` was filmed before the RX-type's plate and AE86-type's headlamps were fixed (neither car is in it);
+A80 indicator lens plain; S15 wheel fold slightly rough and plate bay hard to see; R34 step at the rear lower bar and rough fold line at the front bumper corner;
+truck windscreen wavy; stretched barrier texture on the coast at about 6 s; stills 36-40, 45, 50 and 51 show the older light.
+
+## Not started
+Stages, daily run, unlocks, missions, difficulty tuning, notes for porting to the App Store, smaller download, optional HDR output.
+
+## Tools for films and stills
+- Plan a clean drive: `./target/release/ace pass 58 22 5 420 out.plan` (about 15 s; must report `bad []`). `ace scan 46 60` lists routes with their weather and golden hour.
+- Film: `EVENTS=1 HUD=both PLAN=tools/runs/pass-22-nocturne.plan RATE=70M SCALE=1 WARM=40 LEAD=5 ./target/release/afterglow-shot media/clips/NAME.mp4 pass 10.5 40 3840x2160 22 - - 5`.
+- `st8.sh`: stills drawn at 8K and scaled to 4K; `scout2.sh`: sheets of candidates; `duo.sh`: contact sheet; `fl.sh`, `sp.sh`: speed; `skyt.sh`: sky over time;
+  `st2.sh` + `studio2.py`: studio pictures; `page.mjs`, `fps2.mjs`: the real page (`q` quality, `stage` area, `s` SHARPNESS and `w` WIDTH, not seed or world).
+- A plan is only good for the rules it was made with: plan again after changing physics, score or traffic.
+
+## Tools for engine sound
+In `tools/engines`; results land in `target/engines`. `data/` holds measurements of real engines (strength of each half order by revs and load), no recordings.
+- `fit.py`, then `voices.py`: rewrite `crates/audio/src/voices.rs` from the measurements (gives exactly the present file). Both need numpy.
+- `mix.sh CAR AREA`: loudness of car, music and both; `play.sh`: every engine alone; `ty.sh`: tyres alone; `run.sh CAR AREA SECS`: a run without music.
+- `cmp.py`: the game's engines against the real ones; first measure the sound files from `play.sh` with `snd.html` and `recv.py` (as `syn_0`..`syn_5`).
+
+## Tools for checking cars
+`attic/carcheck/scripts` is a copy of the temporary folder's scripts; the `S=` line in each still names that folder.
+If that folder is gone, copy the scripts to a new one, change `S`, and link `g` there to the project folder.
+- `zm.sh <cars>`: rear close-ups in dark grey through the photo cameras; `cr.sh "<car> <view> <x,y,w>"`: very close; `qv.sh "<rear|front|>" <views> <cars>`; `pv.sh all <cars>`.
+- `fs.sh` (all six: front, side, rear at full quality; `CARS=1` for one), `fronts.sh` (quick front close-ups), `cl.sh "<car> <view> <x,y,w>"` (one crop per car and view at a time).
+- Side by side with the photos: serve `ref` with `python3 -m http.server 8177 --bind 127.0.0.1`, open `pv.html?k=jzx&v=rear,side`, `p6.html?a=jzx:rear:77,358,870;s15:rear:166,384,896`.
+- Do NOT rerun `w1.py`-`w37.py` (one-off edits, all applied), `go.sh` or `cars_all.sh`.
