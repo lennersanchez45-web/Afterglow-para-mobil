@@ -25,6 +25,16 @@ python3 -m http.server 8123 -d dist          # then open http://localhost:8123
 | R | Replay, after a run |
 | M | Sound off or on |
 
+## How it works
+
+![One frame of the game, taken apart: direction, own colour, dark corners, finished picture](docs/primer/frame-layers.jpg)
+
+Every picture is built up in layers like these, up to 60 times a second. The engine underneath is our own: a core that drives the world, a renderer that lights it and a sound part that plays it. The same engine runs in the browser and in the recorder on a Mac.
+
+![Map of the project](docs/primer/map.svg)
+
+The **[project primer](docs/primer.md)** explains the rest with diagrams: the technologies, what happens in one frame, the endless road, drifting and sound.
+
 ## Build
 
 - Rust with the `wasm32-unknown-unknown` target
@@ -48,8 +58,8 @@ Blender is only needed to rebuild the models. The finished packs are in `assets/
 | `crates/shot` | Records films and stills without a window |
 | `web` | The page: menus, meters, garage, replay, Photo Mode |
 | `assets` | Finished model and texture packs |
-| `tools` | Build scripts, Blender models, the list of source scans, tools for recording and for checking flicker and engine sound |
-| `docs` | Pictures for this page |
+| `tools` | Build scripts, Blender models, the list of source scans, diagrams, tools for recording and for checking flicker and engine sound |
+| `docs` | The [project primer](docs/primer.md) and pictures |
 
 Two folders exist only on the original computer and are not in git: `media` (films and stills) and `attic` (old experiments).
 
