@@ -15,6 +15,6 @@
   let l = F.light.xyz; let nl = dot(n, l); var sun = 0.;
   if (nl > 0.) { let q = F.shadow[0] * vec4f(v.p + n * .03, 1.); let uv = q.xy * vec2f(.5, -.5) + .5; sun = 1.; if (all(uv > vec2f(0.)) && all(uv < vec2f(1.)) && q.z < 1.) { sun = textureSampleCompareLevel(t_shadow, s_cmp, uv, 0, q.z + .001); } }
   let h = normalize(l + V); let a = .010; let nh = sat(dot(n, h)); let d = nh * nh * (a * a - 1.) + 1.; let gl = min(a * a / (PI * d * d + 1e-7) * .25 * (.043 + .957 * pow(1. - sat(dot(V, h)), 5.)), 30.);
-  let tint = 1. - pow(1. - v.m.y, 1. / max(nv, .35)); // looking through at a slant crosses more glass
+  let tint = 1. - pow(1. - v.m.y * .70, inverseSqrt(1. - (1. - nv * nv) / 2.31)); // at a slant the way through is longer, but the glass bends it straighter: a third at most
   return vec4f(c * f + F.light_col.rgb * sun * gl * sat(nl * 8.), 1. - (1. - f) * (1. - tint) * (1. - .28 * drop));
 }

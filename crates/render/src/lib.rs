@@ -1,6 +1,7 @@
 //! Afterglow renderer: deferred HDR with probe GI, cascaded soft shadows, SSR, volumetrics and TAA.
 //! Runs on Metal natively and WebGPU in the browser from the same code.
 pub mod atmo;
+pub mod driver;
 pub mod fx;
 pub mod garage;
 pub mod gpu;
@@ -59,6 +60,8 @@ fn shader_text(_name: &str, text: &'static str) -> std::borrow::Cow<'static, str
     text.into()
 }
 const SH: [u32; 3] = [48, 12, 48];
+/// Moving things per frame, and behind them the bones of up to eight drivers.
+const DYN: usize = 256 + 8 * driver::BONES;
 const CELL: f32 = 3.0;
 const HC: u32 = 256;
 const HC_SIZE: f32 = 160.0;
@@ -328,6 +331,8 @@ pub struct Renderer {
     prev_fire: (Vec3, Vec3, bool),
     prev_gi: Vec4,
     prev_pose: HashMap<u32, Mat4>,
+    /// What each driver was doing last frame, and where that put their bones.
+    crew: HashMap<u32, (driver::Pose, [Mat4; driver::BONES])>,
     buckets: Vec<Vec<Vec<Inst>>>,
     format: TextureFormat,
     pub stats: Stats,
@@ -508,7 +513,7 @@ impl Renderer {
         let tile_b = buf("lamp tiles", TILES.0 * TILES.1 * 8, st);
         let fine_b = buf("lamps in reach", FINE.0 * FINE.1 * 8, st);
         let inst_b = buf("instances", 48_000 * 64, st);
-        let dyn_b = [buf("dynamic", 256 * 64, st), buf("dynamic prev", 256 * 64, st)];
+        let dyn_b = [buf("dynamic", DYN * 64, st), buf("dynamic prev", DYN * 64, st)];
         let fx_b = buf("particles", (fx::MAX + 1500) * std::mem::size_of::<fx::Pt>(), st);
         let mark_b = buf("marks", fx::MARKS * 192, BufferUsages::VERTEX);
         let expo_b = buf("exposure", 16, st);
@@ -594,7 +599,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let nm = meshes.len();
         Renderer {
             q, out: size, hdr_out: false, debug: 0, fine_mirror: false, keep: false, sheet: None, gathered: 0, gist: vec![], art: tex2(d, "lettering", 1, 1, TextureFormat::Rgba8Unorm, false), ask: None, told: Default::default(), t, meshes, by_name, vb, ib, blocks: HashMap::new(), g_scene, g_inst, g_dyn, g_cube, g_pane, pop: 0.0, g_gi, g_gi_out, g_rl, g_rl_out, g_pano, g_atmo, g_cloud, g_cloud_sz, sky, cloud, cloud_layers, cloud_b, deck: Deck::default(), mood: Vec4::ZERO, g_decal, pano_mips, shadow_layers, cube_faces, cube_mips, l, p, frame_b, look_b, lamp_b, tile_b, fine_b, inst_b, dyn_b, fx_b, mark_b, expo_b, pass_b, ipass_b,
-            pano, shadow, hill, hill_at: (Mat4::IDENTITY, Vec3::ZERO), noise, puff, sh, hc, hc_depth, cube, cube_depth, s_lin, s_rep, s_cmp, frame: 0, prev_vp: Mat4::IDENTITY, prev_origin: Vec3::ZERO, prev_fire: (Vec3::ZERO, Vec3::ZERO, false), prev_gi: Vec4::splat(1e6), cube_at: [Vec3::ZERO; 6], far_shadow: [(Mat4::IDENTITY, Vec3::ZERO); 2], cache_at: (Vec3::ZERO, 0.0), prev_pose: HashMap::new(), buckets: vec![vec![vec![]; nm]; PASSES], format, stats: Stats::default(),
+            pano, shadow, hill, hill_at: (Mat4::IDENTITY, Vec3::ZERO), noise, puff, sh, hc, hc_depth, cube, cube_depth, s_lin, s_rep, s_cmp, frame: 0, crew: HashMap::new(), prev_vp: Mat4::IDENTITY, prev_origin: Vec3::ZERO, prev_fire: (Vec3::ZERO, Vec3::ZERO, false), prev_gi: Vec4::splat(1e6), cube_at: [Vec3::ZERO; 6], far_shadow: [(Mat4::IDENTITY, Vec3::ZERO); 2], cache_at: (Vec3::ZERO, 0.0), prev_pose: HashMap::new(), buckets: vec![vec![vec![]; nm]; PASSES], format, stats: Stats::default(),
         }
     }
 
@@ -607,7 +612,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let par = (self.frame & 1) as usize; let t = targets(&bs, size, scale, (self.frame > 0).then_some((&self.t, par))); self.t = t;
     }
     /// Forget temporal history after a camera cut.
-    pub fn cut(&mut self) { self.frame = 0; self.prev_gi = Vec4::splat(1e6); self.prev_pose.clear(); }
+    pub fn cut(&mut self) { self.frame = 0; self.prev_gi = Vec4::splat(1e6); self.prev_pose.clear(); self.crew.clear(); }
     pub fn format(&self) -> TextureFormat { self.format }
 
     fn upload(&mut self, d: &Device, b: &Block, key: Key) -> BlockG {
@@ -960,6 +965,10 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         struct Moving { glass: bool, fade: bool, ghost: bool, mesh: u16, low: u16, now: Inst, old: Inst, p: Vec3, r: f32 }
         let mut dynv: Vec<Moving> = vec![];
         let mut poses = std::mem::take(&mut self.prev_pose);
+        let mut minds = std::mem::take(&mut self.crew);
+        let mut crew: (Vec<Inst>, Vec<Inst>) = (vec![], vec![]);
+        let mut aboard = vec![];
+        let mut riders: Vec<Moving> = vec![];
         let slope = |up: Vec3| Mat4::from_quat(Quat::from_rotation_arc(Vec3::Y, up));
         let body = look::body;
         let model = |sp: &CarSpec| CARS.iter().position(|c| c.name == sp.name).unwrap_or(0);
@@ -997,6 +1006,36 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
             let b = body(c, p, yaw);
             let tail = if br > 0.5 { 1.0 } else { 0.30 + 0.12 * look.night };
             add_(false, 48.0, id, (car_m, self.by_name[&format!("car{}_l", model(sp))]), b, Mat4::IDENTITY, None, enc(sp.paint, tail), enc(sp.rim, 1.0), head, sp.flake);
+            // Whoever is driving. In the garage only the car on show has somebody in it.
+            if (p - origin - eye).length() < 50.0 && crew.0.len() < 8 * driver::BONES {
+                let there = hall.map_or(1.0, |h| if id >= 200 { smooth(0.02, 0.5, h.lit[(id as usize - 200) / 50]) } else { 1.0 });
+                let to = eye + origin - p;
+                let glance = wrap_angle(yaw - to.z.atan2(to.x));
+                let live = (st.time * 1.7).sin() * 0.006;
+                let want = if hall.is_some() { driver::Pose { wheel: c.wheel_angle() * 2.6, look: glance.clamp(-0.55, 0.55) * smooth(2.6, 1.9, glance.abs()) + 0.05 * (st.time * 0.43).sin(), nod: 0.02 + live, lean: 0.0 } }
+                    else { driver::Pose { wheel: c.wheel_angle() * 3.2, look: (c.slip * 0.80 - c.yaw_rate * 0.16).clamp(-0.85, 0.85), nod: (0.02 - c.pitch * 1.6 + live).clamp(-0.12, 0.16), lean: (-c.roll * 1.5).clamp(-0.11, 0.11) } };
+                let (mut now, was) = minds.get(&id).copied().map_or((want, None), |(q, b)| (q, Some(b)));
+                let go = |x: &mut f32, to: f32, rate: f32| *x = damp(*x, to, rate, dt);
+                go(&mut now.wheel, want.wheel, 22.0); go(&mut now.look, want.look, if hall.is_some() { 2.2 } else { 7.0 }); go(&mut now.nod, want.nod, 9.0); go(&mut now.lean, want.lean, 6.0);
+                let seat = b * driver::seat(model(sp));
+                let set = driver::bones(&now).map(|m| seat * m);
+                let at = (256 + crew.0.len()) as u32;
+                let shift = Mat4::from_translation(-origin);
+                for (m, o) in set.iter().zip(was.as_ref().unwrap_or(&set)) { crew.0.push(Inst::new(shift * *m, [255; 4], 0.0, 0.0)); crew.1.push(Inst::new(shift * *o, [255; 4], 0.0, 0.0)); }
+                minds.insert(id, (now, set));
+                aboard.push(id);
+                let (q, far) = (seat.w_axis.truncate() - origin, 11.0 * (45.0 / st.cam.fov).max(1.0));
+                let a = smooth(far * 0.8, far, (q - eye).length());
+                for (k, name, share) in [(0, "driver", there * (1.0 - a)), (1, "driver_l", if a > 0.0 { there } else { 0.0 }), (0, "dwheel", 1.0 - a), (1, "dwheel_l", if a > 0.0 { 1.0 } else { 0.0 })] {
+                    if share <= 0.0 || !(vis(q, 1.2) || (q - carr).length() < 60.0) { continue; }
+                    let mesh = self.by_name[name];
+                    let mut i = Inst::new(shift * seat, enc(sp.accent(), 1.0), 0.0, 0.0);
+                    i.tint2 = at.to_le_bytes();
+                    let fade = share < 1.0 || (k == 1 && a < 1.0);
+                    i.tint2[3] = if k == 1 && a < 1.0 { dither(a, false) } else if fade { dither(1.0 - share, true) } else { 255 };
+                    riders.push(Moving { glass: false, fade, ghost: k == 1 && a < 1.0, mesh, low: mesh, now: i, old: i, p: q, r: 1.2 });
+                }
+            }
             let pane = self.by_name[&format!("car{}_g", model(sp))];
             add_(true, 48.0, id + 20, (pane, pane), b, Mat4::IDENTITY, None, [255; 4], [255; 4], 0.0, 0.0);
             if let (Some(&lid), Some(&glass)) = (self.by_name.get(&format!("car{}_p", model(sp))), self.by_name.get(&format!("car{}_q", model(sp)))) {
@@ -1040,6 +1079,10 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         }
         poses.retain(|k, _| *k < 100_000 || g.hazards.bodies.iter().any(|b| b.id + 100_000 == *k));
         self.prev_pose = poses;
+        minds.retain(|k, _| aboard.contains(k));
+        self.crew = minds;
+        riders.append(&mut dynv);
+        let mut dynv = riders;
         dynv.truncate(256);
 
         // --- flatten buckets ---
@@ -1056,6 +1099,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let (dc, dp): (Vec<Inst>, Vec<Inst>) = dynv.iter().map(|x| (x.now, x.old)).unzip();
         queue.write_buffer(&self.dyn_b[0], 0, bytemuck::cast_slice(&dc));
         queue.write_buffer(&self.dyn_b[1], 0, bytemuck::cast_slice(&dp));
+        if !crew.0.is_empty() { queue.write_buffer(&self.dyn_b[0], 256 * 64, bytemuck::cast_slice(&crew.0)); queue.write_buffer(&self.dyn_b[1], 256 * 64, bytemuck::cast_slice(&crew.1)); }
         // Smoke first (it has its own layer), then everything with a sharp outline; both stay sorted from far to near.
         st.fx.out.sort_by_key(|p| p.k.x > 0.5);
         let nfx = st.fx.out.len() as u32;

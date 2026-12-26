@@ -9,7 +9,7 @@ import*as reel from './replay.js';
 const V=new URL(import.meta.url).search;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),t0=performance.now(),cv=$('c'),hud=$('hud'),menu=$('menu');
 const bench=q.has('stage')||q.has('prof');
-const names=['world','nature','cars','cars_l','towers_l','nature_l','props','props_l','city','tunnel','skyline','garage'];
+const names=['world','nature','cars','cars_l','towers_l','nature_l','props','props_l','city','tunnel','skyline','garage','driver'];
 const get=async f=>{const r=await fetch('assets/'+f,{cache:'no-cache'});if(!r.ok)throw Error('Missing '+f);return new Uint8Array(await r.arrayBuffer())};
 // --- input: keyboard, touch, gamepad ---
 const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,drift:false,id:null,x:0};

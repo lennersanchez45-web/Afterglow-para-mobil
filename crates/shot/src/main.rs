@@ -32,8 +32,8 @@ fn main() {
     // Default limits are what browsers guarantee, so anything that passes here runs on the web.
     let (d, q) = pollster::block_on(ad.request_device(&wgpu::DeviceDescriptor { required_limits: wgpu::Limits::default(), required_features: ad.features() & wgpu::Features::TIMESTAMP_QUERY, ..Default::default() })).unwrap();
     let f = wgpu::TextureFormat::Rgba8Unorm;
-    let [pack, nature, cars, low, far, land, props, props_l, city, tunnel, skyline, hall, scans] = ["world.agp", "nature.agp", "cars.agp", "cars_l.agp", "towers_l.agp", "nature_l.agp", "props.agp", "props_l.agp", "city.agp", "tunnel.agp", "skyline.agp", "garage.agp", "tex.agt"].map(|f| std::fs::read(format!("assets/{f}")).unwrap());
-    let mut r = Renderer::new(&d, &q, f, (w, h), Quality { scale: std::env::var("SCALE").ok().and_then(|x| x.parse().ok()).unwrap_or(1.0), ..Quality::ULTRA }, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall], &scans);
+    let [pack, nature, cars, low, far, land, props, props_l, city, tunnel, skyline, hall, crew, scans] = ["world.agp", "nature.agp", "cars.agp", "cars_l.agp", "towers_l.agp", "nature_l.agp", "props.agp", "props_l.agp", "city.agp", "tunnel.agp", "skyline.agp", "garage.agp", "driver.agp", "tex.agt"].map(|f| std::fs::read(format!("assets/{f}")).unwrap());
+    let mut r = Renderer::new(&d, &q, f, (w, h), Quality { scale: std::env::var("SCALE").ok().and_then(|x| x.parse().ok()).unwrap_or(1.0), ..Quality::ULTRA }, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall, &crew], &scans);
     r.debug = std::env::var("DEBUG").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
     let tex = d.create_texture(&wgpu::TextureDescriptor { label: None, size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: f, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[], texture_binding_view_dimension: None });
     let view = tex.create_view(&Default::default());
@@ -93,7 +93,7 @@ fn main() {
         // Frame cost without any capture: BENCH=<quality>, percentiles over real driving.
         let ql = match b.as_str() { "low" => Quality::LOW, "medium" => Quality::MEDIUM, "high" => Quality::HIGH, _ => Quality::ULTRA };
         let ql = match std::env::var("SCALE").ok().and_then(|x| x.parse().ok()) { Some(scale) => Quality { scale, ..ql }, None => ql };
-        let mut r = Renderer::new(&d, &q, f, (w, h), ql, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall], &scans);
+        let mut r = Renderer::new(&d, &q, f, (w, h), ql, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall, &crew], &scans);
         if std::env::var("PROF").is_ok() { gpu::prof_start(&d, &q); }
         let (mut sim, mut cpu, mut all) = (vec![], vec![], vec![]);
         let (flight, busy, mut last) = (std::env::var("FLIGHT").is_ok(), std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)), std::time::Instant::now());
@@ -251,6 +251,8 @@ fn main() {
             h.film(at(0), [at(1), at(2), at(3)], std::array::from_fn(|k| on(t - lit.get(k).copied().unwrap_or(-9.0))));
             h.frame(&mut st.cam, tall);
             if v.len() > 4 { st.cam.fov = at(4); }
+            // Three more numbers aim the camera that far from the middle of the car: forward, up, right.
+            if v.len() > 7 { st.cam.look += afterglow_core::glam::vec3(at(5), at(6), at(7)); }
         }
         if hud.is_some() { log.push(format!("[{:?},{:?}]", st.view(&g), told)); }
         // HOP=.52 : swap to that sharpness and back every ten frames, as the browser does when the load changes; HOP=-.52 forgets the past each time.

@@ -11,8 +11,10 @@ fn look(p: vec3f, n: vec3f, j: f32) -> u32 { // the first step of shadow_in() in
   for (var c = 0; c < 3; c++) {
     let ts = array<f32, 3>(.018, .055, .20)[c]; let q = F.shadow[c] * vec4f(p + n * ts * (1.2 + 2.2 * (1. - sat(dot(n, F.light.xyz)))), 1.); let uv = q.xy * vec2f(.5, -.5) + .5; let mar = .02 + .03 * j; if (any(uv < vec2f(mar)) || any(uv > vec2f(1. - mar)) || q.z > .985 || q.z < .01) { continue; }
     let sz = f32(textureDimensions(t_shadow).x); let wr = array<f32, 3>(1., .34, .10)[c]; var dr = vec2f(cos(j * 2. * PI), sin(j * 2. * PI)); var bn = 0;
+    // The very spot counts too: a fleck of sun between leaves is smaller than the circle searched, and on bodywork its edge is sharp.
+    if (textureLoad(t_shadow, vec2i(uv * sz), c, 0) > q.z + .0004) { bn++; }
     for (var i = 0; i < 5; i++) { let o = dr * sqrt((f32(i) + .5) / 5.) * wr * .032; dr = turn(dr); if (textureLoad(t_shadow, vec2i((uv + o) * sz), c, 0) > q.z + .0006) { bn++; } }
-    return select(3u, select(1u, 2u, bn == 5), bn == 0 || bn == 5);
+    return select(3u, select(1u, 2u, bn == 6), bn == 0 || bn == 6);
   }
   return 1u;
 }

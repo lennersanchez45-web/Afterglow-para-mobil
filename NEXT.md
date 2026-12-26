@@ -1,8 +1,8 @@
-# Where this stands (25 Dec 2026)
+# Where this stands (26 Dec 2026)
 
 The six new cars, the new traffic, the new sound, the new sky, sun rays and golden hour are all in the browser game (`dist`).
 Folders: see `README.md`. `media/` (clips, stills, art proposals) and `attic/` (one-off checking scripts, old models) stay out of git. So do the scans: `bash tools/scans/fetch.sh` downloads what is missing.
-Build: `bash tools/build_web.sh`; tests: `cargo test --release --workspace` (39).
+Build: `bash tools/build_web.sh`; tests: `cargo test --release --workspace` (43).
 
 ## Done on 24 Dec
 - Cars and traffic exported and in the game (`bash tools/build_cars.sh`), studio pictures in `media/stills/studio`.
@@ -84,6 +84,22 @@ Causes found and fixed, all in `post.wgsl` unless noted:
 - Rain between lens and car is left out in photos (`clear`): the shutter smeared single drops into flat patches. Ready angles look over the wall where the road leaves no room.
 - Recorder: `VIEW=0..3`, `REPLAY=seconds ONLY=n VERBOSE=1`, `SHOOT="angle=0,lens=85,stop=1.4"`.
 - `tools/pagecam`: the real page in a private windowless Chrome (`hc.mjs` opens it, `f.mjs` takes pictures, `demo.mjs` films the panel; start `recv.py FOLDER` first). One at a time; about 250 frames a second at 1512x860.
+
+## Driver, 26 Dec (stills 94-96)
+- Model: `tools/blender/d*.py`, built by `bash tools/build_driver.sh` (about 40 s; `sim` also sews the suit and shapes the hands again). `dbody.py` holds the measured body and
+  the sitting pose, `dsuit.py` the cloth, `dhand.py` gloves round the rim, `dhelm.py` the helmet, `dparts.py` belts, neck brace, boots and wheel, `dpaint.py` colours, `driver.py` baking.
+- Results: `assets/driver.agp` (full, light, and the steering wheel of each) and surface layers 13-15 of `tex.agt` (`dtex.py`; run it again after `textures.py`).
+- Seats are part of the cars (`dseat.py`). `build_cars.sh` prints a `HIP` line per car into `target/cars/logN.txt`: copy changed values into `SEAT` in `crates/render/src/driver.rs`.
+- Movement: `driver.rs`, worked out every frame. Arms follow the wheel, the head turns towards where the car is going, the body leans; in the garage the driver looks at the camera.
+  Eleven bones per driver sit behind the moving things in the same buffer (`DYN`); material 25 in `scene.wgsl`. Stripes take the paint's colour (`CarSpec::accent`).
+- Windows: slanted glass used to darken far too much (`pane.wgsl`); it now follows how glass bends light, so cabins are visible from outside by day.
+- The passenger seat has cushions and a harness (`dress` in `dseat.py`). The end of the glove's cuff follows the forearm, not the hand, so it stays in the sleeve.
+- Every finger has measured bone lengths (`REAL` in `dhand.py`, X-rays of 66 adults); never stretch one to make it reach. Fingertips level with a spoke rest behind it.
+- The thumb is laid on the rim by `reach` in `dhand.py`; the rim is a circle there, not a straight bar.
+- Dashboard and cowl start beyond everything the hands sweep over the whole turn of the wheel (`furniture` and `SWEEP` in `cars.py`). If the hand, wheel or seat changes, measure `SWEEP` again.
+- Judge a hand in bare clay from all sides, not only painted: rounded shapes that overlap add thickness and make lumps (that was the bump at the index knuckle).
+- Blocky squares in dappled sun on paint came from `shade.wgsl`: it now also tests the very spot, not only its surroundings.
+- Cost at 1080p Ultra: 0.1-0.3 ms a frame. Recorder: `HALL=` takes three more numbers that shift the aim (forward, up, right).
 
 ## Small things left
 Seen in close photos: the mirrored outline on a bonnet can have a slightly serrated edge (still 88).
