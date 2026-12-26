@@ -16,8 +16,8 @@ pub const TOP: f32 = 4.8;
 /// Height of the ring light over each car.
 pub const RING: f32 = 3.35;
 
-/// Where car `i` stands; fractions lie between two bays. All of them face +X.
-pub fn spot(i: f32) -> Vec3 { Vec3::new(0.0, FLOOR, (i - (CARS.len() as f32 - 1.0) * 0.5) * BAY) }
+/// Where car `i` stands; fractions lie between two bays. All of them face +X, and seen from the front the row runs left to right, as in the menu.
+pub fn spot(i: f32) -> Vec3 { Vec3::new(0.0, FLOOR, ((CARS.len() as f32 - 1.0) * 0.5 - i) * BAY) }
 
 /// Four corners and what lies on them. `uv` runs along the two edges.
 struct Face { at: Vec3, u: Vec3, v: Vec3, n: Vec3, c: Vec3, m: [f32; 3], id: u8, uv: [Vec2; 3], ao: [f32; 4] }
