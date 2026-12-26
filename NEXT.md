@@ -29,6 +29,12 @@ city 18.4 -> 13.8 ms, pass 14.8, coast 12.0, bridge 11.2, garage 11.9; 60 in all
 - Pictures against round one: 0.2-0.7 of 255 on average, trembling equal in seven scenes. `try.py` measures shader variants, `even.sh` the spread over frames.
 - Left: 0.2-0.4 s standing still when a stage starts, once a single 80 ms gap in the city; cause unknown.
 
+## Smaller download, 26 Dec (branch `perf/download`)
+- `dist` 78 -> 31 MB, bit for bit the same after unpacking. `tools/build_web.sh` zips everything big (`crates/shot/src/bin/squeeze.rs`, which checks each file); models are first put in order by `crates/render/src/pack.rs`. `assets/` and the recorder keep the plain files.
+- In the page: `web/unzip.js` (`DecompressionStream`). Until Drive can be pressed, 50 Mbit/s: Safari 14.7 -> 6.4 s, Chrome 14.8 -> 6.5 s; from the own disk 1.0-1.2 s both before and after. Measured with `tools/speed/load.py DIST PORT MBIT`.
+- Half of what is left is `tex.agt` (16.4 MB of photos, already coded tightly). Smaller only with visible or invisible loss, or by loading some of it later. Guessing corners from their neighbours would save about 2 % more.
+- Plan: GitHub Pages once the repository is public; a fresh public repository would keep the owner's address out of the history (undecided).
+
 ## Done on 24 Dec
 - Cars and traffic exported and in the game (`bash tools/build_cars.sh`), studio pictures in `media/stills/studio`.
 - Sound: four stick-slip tyres (`crates/audio/src/tyre.rs`), engines with more lows and mids. Judged by measurement only; needs the owner's ears.

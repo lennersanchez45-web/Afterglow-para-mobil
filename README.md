@@ -55,10 +55,10 @@ Blender is only needed to rebuild the models. The finished packs are in `assets/
 | `crates/audio` | Engines, tyres, weather and music |
 | `crates/render` | The renderer and its shaders |
 | `crates/web` | The thin layer between the engine and the page |
-| `crates/shot` | Records films and stills without a window |
+| `crates/shot` | Records films and stills without a window, and packs the files for the browser |
 | `web` | The page: menus, meters, garage, replay, Photo Mode |
 | `assets` | Finished model and texture packs |
-| `tools` | Build scripts, Blender models, the list of source scans, diagrams, tools for recording and for checking flicker and engine sound |
+| `tools` | Build scripts, Blender models, the list of source scans, diagrams, tools for recording and for checking speed, flicker and engine sound |
 | `docs` | The [project primer](docs/primer.md) and pictures |
 
 Two folders exist only on the original computer and are not in git: `media` (films and stills) and `attic` (old experiments).

@@ -8,6 +8,7 @@ pub mod gpu;
 pub mod film;
 pub mod look;
 pub mod pace;
+pub mod pack;
 pub mod show;
 pub mod photo;
 

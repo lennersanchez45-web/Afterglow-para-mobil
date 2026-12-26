@@ -1,5 +1,6 @@
 // The page's side of the sound: starts it on the first press (browsers allow nothing sooner), passes on what the game does, keeps the volumes.
-const V=new URL(import.meta.url).search,file=fetch('pkg/afterglow_audio.wasm'+V).then(r=>{if(!r.ok)throw Error('Missing sound');return r.arrayBuffer()});file.catch(()=>{});
+import{unzip}from './unzip.js';
+const V=new URL(import.meta.url).search,file=unzip('pkg/afterglow_audio.wasm',{},V).then(r=>r.arrayBuffer());file.catch(()=>{});
 export const vol={music:.8,fx:.8,mute:0,...(()=>{try{return JSON.parse(localStorage.afterglowSound||'{}')}catch{return{}}})()};
 let ctx,node,starting,wait=[];
 const send=(m,t)=>{if(node)node.port.postMessage(m,t);else if(m.b||m.v)wait.push(m)};

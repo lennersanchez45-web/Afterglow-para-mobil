@@ -98,7 +98,7 @@ There are no recordings. Each engine's sound is built from single ignitions, in 
 
 Cars are modelled by our own Blender scripts from measurements taken in photographs of real ones, without badges or names. Heavy models also get a lighter version for the distance.
 
-The scripts pack everything into files of our own: `.agp` for models and `.agt` for textures. They are laid out the way the graphics chip wants them, so the game loads them without converting the models first. Plants, rocks and ground surfaces start from free scans by [Poly Haven](https://polyhaven.com).
+The scripts pack everything into files of our own: `.agp` for models and `.agt` for textures. They are laid out the way the graphics chip wants them. For the way to the player they are put in an order that zips well and then zipped, 31 MB instead of 78; the browser unpacks them while they arrive, and they come out exactly as they were. Plants, rocks and ground surfaces start from free scans by [Poly Haven](https://polyhaven.com).
 
 ## Staying at 60 frames a second
 
