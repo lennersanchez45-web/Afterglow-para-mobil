@@ -27,6 +27,8 @@ fn main() {
     let orbit: Option<f32> = a.get(8).and_then(|x| x.parse().ok());
     let car: usize = arg(9, "0").parse().unwrap();
 
+    // Pictures and films are never in a hurry: the helper pictures (reflections, haze, soft shade) at their finest. Timings use what the game uses.
+    if std::env::var("BENCH").is_err() && std::env::var("SMALL").is_err() { std::env::set_var("SMALL", "2"); }
     let inst = wgpu::Instance::default();
     let ad = pollster::block_on(inst.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() })).unwrap();
     // Default limits are what browsers guarantee, so anything that passes here runs on the web.
@@ -94,14 +96,14 @@ fn main() {
         let ql = match b.as_str() { "low" => Quality::LOW, "medium" => Quality::MEDIUM, "high" => Quality::HIGH, _ => Quality::ULTRA };
         let ql = match std::env::var("SCALE").ok().and_then(|x| x.parse().ok()) { Some(scale) => Quality { scale, ..ql }, None => ql };
         let mut r = Renderer::new(&d, &q, f, (w, h), ql, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall, &crew], &scans);
-        if std::env::var("PROF").is_ok() { gpu::prof_start(&d, &q); }
+        if std::env::var("PROF").is_ok() { gpu::prof_start(&d, &q); } else { gpu::meter_start(&d, &q); }
+        let mut chip = vec![];
         let (mut sim, mut cpu, mut all) = (vec![], vec![], vec![]);
         let (flight, busy, mut last) = (std::env::var("FLIGHT").is_ok(), std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)), std::time::Instant::now());
         let ms = |t: std::time::Instant| t.elapsed().as_secs_f32() * 1000.0;
-        for i in 0..360 {
+        for i in 0..std::env::var("N").ok().and_then(|x| x.parse().ok()).unwrap_or(360) {
             let t = std::time::Instant::now();
-            let inp = drive(&g);
-            g.update(dt, inp);
+            if st.garage.is_none() { let inp = drive(&g); g.update(dt, inp); }
             if let Some(l) = hold { g.light = l; g.glow = l; }
             // SMOKE keeps all four tyres burning: the worst a long drift can do.
             if std::env::var("SMOKE").is_ok() { st.fx.stoke(); }
@@ -115,14 +117,14 @@ fn main() {
             if flight {
                 let n = busy.clone(); n.fetch_add(1, std::sync::atomic::Ordering::SeqCst); q.on_submitted_work_done(move || { n.fetch_sub(1, std::sync::atomic::Ordering::SeqCst); });
                 while busy.load(std::sync::atomic::Ordering::SeqCst) > 1 { let _ = d.poll(wgpu::PollType::Poll); std::thread::sleep(std::time::Duration::from_micros(50)); }
-                let now = std::time::Instant::now(); if i > 60 { sim.push(a); cpu.push(b - a); all.push((now - last).as_secs_f32() * 1000.0); } last = now; continue;
+                let now = std::time::Instant::now(); if i > 60 { chip.push(gpu::meter_busy()); sim.push(a); cpu.push(b - a); all.push((now - last).as_secs_f32() * 1000.0); } last = now; continue;
             }
             d.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).unwrap();
             if i > 60 { sim.push(a); cpu.push(b - a); all.push(ms(t)); }
         }
         // Some work is done only every second or fourth frame: how evenly is it spread?
         println!("by turn     {}", (0..4).map(|k| { let v: Vec<f32> = all.iter().skip(k).step_by(4).copied().collect(); format!("{:.2}", v.iter().sum::<f32>() / v.len() as f32) }).collect::<Vec<_>>().join("  "));
-        for (n, v) in [("sim+stream", &mut sim), ("record", &mut cpu), ("total", &mut all)] { v.sort_by(|a, b| a.total_cmp(b)); let k = v.len(); println!("{n:11} median {:5.2}  p95 {:5.2}  worst {:5.2} ms", v[k / 2], v[k * 95 / 100], v[k - 1]); }
+        for (n, v) in [("sim+stream", &mut sim), ("record", &mut cpu), ("total", &mut all), ("chip clock", &mut chip)] { if v.is_empty() { continue; } v.sort_by(|a, b| a.total_cmp(b)); let k = v.len(); println!("{n:11} median {:5.2}  p95 {:5.2}  worst {:5.2} ms", v[k / 2], v[k * 95 / 100], v[k - 1]); }
         println!("{:?}", r.stats);
         println!("{}", gpu::prof_report());
         return;

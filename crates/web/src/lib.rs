@@ -43,7 +43,12 @@ pub struct App {
     quiet: u32,
     plate: Option<Plate>,
     thaw: f32,
+    /// `None` until things have been calm for a moment.
+    next: Option<Next>,
+    calm: u32,
 }
+/// The next run, laid out piece by piece while the menu or the end screen is showing, so that pressing Drive has nothing left to wait for.
+struct Next { seed: u64, first: bool, g: Game, world: world::World, keys: Vec<world::Key>, done: bool }
 struct Plate { t: wgpu::Texture, v: wgpu::TextureView, n: u32, size: (u32, u32), back: f32 }
 /// Frames that let mirrors and light settle at the new size, then frames that are kept.
 const SETTLE: u32 = 26;
@@ -51,6 +56,29 @@ const KEEP: u32 = 34;
 
 fn region(i: u32) -> Region { Region::ALL[i as usize % 4] }
 
+impl App {
+    fn sow(&self) -> u64 { self.seed.wrapping_mul(6364136223846793005).wrapping_add(now().to_bits() | 1) }
+    /// A little of the next run's world each frame, for as long as nobody is driving.
+    fn lay(&mut self) {
+        if self.g.phase == Phase::Run { self.calm = 0; return; }
+        self.calm += 1;
+        if self.calm < 90 { return; }
+        let first = self.profile.runs == 0;
+        if self.next.as_ref().is_none_or(|n| n.first != first) {
+            self.r.drop_ahead();
+            let seed = self.sow();
+            let g = Game::with(Mode::Journey(region(0)), seed, CARS[self.car].tuning, first);
+            self.next = Some(Next { seed, first, world: world::World::new(g.track.seed), g, keys: vec![], done: false });
+            return;
+        }
+        let n = self.next.as_mut().unwrap();
+        let t = now();
+        while !n.done && now() - t < 1.5 {
+            n.done = n.world.update(&n.g.track, n.g.car.s, 1);
+            for k in std::mem::take(&mut n.world.added) { if let Some(b) = n.world.block(k) { self.r.send_ahead(&self.d, b, k); n.keys.push(k); } }
+        }
+    }
+}
 #[wasm_bindgen]
 impl App {
     /// `packs`: model packs in any order; `scans`: the texture pack. Quality 0 low .. 3 ultra.
@@ -71,16 +99,17 @@ impl App {
         let packs: Vec<Vec<u8>> = packs.iter().map(|p| p.to_vec()).collect();
         let packs: Vec<&[u8]> = packs.iter().map(|p| &p[..]).collect();
         let mut ql = [Quality::LOW, Quality::MEDIUM, Quality::HIGH, Quality::ULTRA][quality.min(3) as usize];
-        // A positive scale is fixed; a negative one is only where the automatic one starts.
+        // A negative scale is only where the automatic one starts, below 1 it is fixed, and 1 stays full unless a scene does not fit.
         if scale != 0.0 { ql.scale = scale.abs(); }
-        let pacer = (scale <= 0.0).then(|| pace::Pacer::new(ql.scale, 1.0));
+        let pacer = if scale <= 0.0 { Some(pace::Pacer::new(ql.scale, 1.0)) } else if scale == 1.0 { Some(pace::Pacer::sharp(0.67)) } else { None };
+        gpu::meter_start(&d, &q);
         let r = Renderer::new(&d, &q, format, (w, h), ql, &packs, &scans.to_vec());
         let profile = Profile::load(&save);
         let seed = now().to_bits() ^ profile.runs as u64;
         let g = Game::attract(seed, region((profile.runs + 1) % 4));
         let st = Stage::new(&g);
         let driven = profile.dressed(profile.car);
-        Ok(App { tape: None, driven, show: None, kept: None, rolling: false, done: false, past: None, quiet: 0, plate: None, thaw: 0.0, d, q, surface, config, r, st, g, car: profile.car, profile, events: vec![], gpu: Arc::new(AtomicU32::new(0)), flying: Arc::new(AtomicU32::new(0)), seed, pacer, paced: true, rate: 1.0 })
+        Ok(App { tape: None, driven, show: None, kept: None, rolling: false, done: false, past: None, quiet: 0, plate: None, thaw: 0.0, next: None, calm: 0, d, q, surface, config, r, st, g, car: profile.car, profile, events: vec![], gpu: Arc::new(AtomicU32::new(0)), flying: Arc::new(AtomicU32::new(0)), seed, pacer, paced: true, rate: 1.0 })
     }
 
     pub fn resize(&mut self, w: u32, h: u32, scale: f32) {
@@ -93,8 +122,9 @@ impl App {
 
     /// Mode 0 journey, 1 stage, 2 daily (arg = day number), 3 showcase behind the menus.
     pub fn start(&mut self, mode: u32, arg: u32) {
-        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(now().to_bits() | 1);
         let first = self.profile.runs == 0;
+        let ready = if (mode, arg) == (0, 0) { self.next.take().filter(|n| n.first == first) } else { None };
+        self.seed = ready.as_ref().map_or_else(|| self.sow(), |n| n.seed);
         let t = CARS[self.car].tuning;
         self.g = match mode {
             0 => Game::with(Mode::Journey(region(arg)), self.seed, t, first),
@@ -105,7 +135,10 @@ impl App {
         self.events.clear();
         if mode < 3 { self.tape = Some(replay::Tape::new(&self.g)); self.driven = self.profile.dressed(self.car); self.show = None; }
         (self.kept, self.rolling) = (None, false);
-        self.st.reset(&self.g);
+        match ready {
+            Some(mut n) => { n.world.added = n.keys; self.st.swap(&self.g, n.world); self.r.arrive(); }
+            None => self.st.reset(&self.g),
+        }
         self.r.cut();
     }
 
@@ -121,10 +154,14 @@ impl App {
     /// Frames handed to the graphics chip that are not finished yet. Queueing more only adds delay between the keys and the picture.
     pub fn queued(&self) -> u32 { self.flying.load(Relaxed) }
     pub fn scale(&self) -> f32 { self.r.q.scale }
+    /// Milliseconds the graphics chip really spent on a frame. Without a clock on the chip, the time until the browser reported it done.
+    pub fn load(&self) -> f32 { let m = gpu::meter_busy(); if m > 0.0 { m } else { f32::from_bits(self.gpu.load(Relaxed)) } }
     pub fn frame(&mut self, dt: f32, steer: f32, kick: bool, brake: f32, gas: f32, nitro: bool) {
         let still = self.st.photo.is_some();
         if still { self.quiet += 1; if self.quiet > 160 { return; } }
-        if let Some(k) = self.pacer.as_mut().filter(|_| self.paced && !still).and_then(|p| p.update(dt * 1000.0, f32::from_bits(self.gpu.load(Relaxed)))) { self.r.resize(&self.d, (self.config.width, self.config.height), k); }
+        if !still { self.lay(); }
+        let load = self.load();
+        if let Some(k) = self.pacer.as_mut().filter(|_| self.paced && !still).and_then(|p| p.update(dt * 1000.0, load)) { self.r.resize(&self.d, (self.config.width, self.config.height), k); }
         let real = dt;
         let aspect = self.config.width as f32 / self.config.height as f32;
         self.thaw = (self.thaw - real).max(0.0);
@@ -161,7 +198,7 @@ impl App {
     /// Everything the HUD needs, in a fixed order (see web/hud.js), with the two numbers only the browser knows.
     pub fn view(&self) -> Vec<f32> {
         let mut v = self.st.view(&self.g);
-        v[30] = f32::from_bits(self.gpu.load(Relaxed)); v[31] = self.flying.load(Relaxed) as f32;
+        v[30] = self.load(); v[31] = self.flying.load(Relaxed) as f32;
         v
     }
     /// Events since the last call, three numbers each: code, value, value.

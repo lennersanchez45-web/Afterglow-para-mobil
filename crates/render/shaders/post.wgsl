@@ -20,9 +20,12 @@ fn ycc(c: vec3f) -> vec3f { return vec3f(dot(c, vec3f(.25, .5, .25)), dot(c, vec
 fn rgb(c: vec3f) -> vec3f { return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 fn tm(c: vec3f) -> vec3f { return c / (1. + lum(c)); }
 fn itm(c: vec3f) -> vec3f { return c / max(1. - lum(c), 1e-3); }
+var<private> HR: array<f32, 5>; // brightness of the five looks at the past: middle, right, left, below, above
 fn hist(uv: vec2f) -> vec3f { // 5-tap Catmull-Rom keeps the history sharp
   let sz = F.out.xy; let p = uv * sz; let c = floor(p - .5) + .5; let f = p - c; let w0 = f * (-.5 + f * (1. - .5 * f)); let w1 = 1. + f * f * (-2.5 + 1.5 * f); let w2 = f * (.5 + f * (2. - 1.5 * f)); let w3 = f * f * (-.5 + .5 * f); let w12 = w1 + w2; let a = (c - 1.) / sz; let d = (c + 2.) / sz; let b = (c + w2 / w12) / sz;
-  let r = textureSampleLevel(t1, s_lin, vec2f(b.x, a.y), 0.).rgb * w12.x * w0.y + textureSampleLevel(t1, s_lin, vec2f(a.x, b.y), 0.).rgb * w0.x * w12.y + textureSampleLevel(t1, s_lin, b, 0.).rgb * w12.x * w12.y + textureSampleLevel(t1, s_lin, vec2f(d.x, b.y), 0.).rgb * w3.x * w12.y + textureSampleLevel(t1, s_lin, vec2f(b.x, d.y), 0.).rgb * w12.x * w3.y; let w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / w, vec3f(0.));
+  let h0 = textureSampleLevel(t1, s_lin, b, 0.).rgb; let h1 = textureSampleLevel(t1, s_lin, vec2f(d.x, b.y), 0.).rgb; let h2 = textureSampleLevel(t1, s_lin, vec2f(a.x, b.y), 0.).rgb; let h3 = textureSampleLevel(t1, s_lin, vec2f(b.x, d.y), 0.).rgb; let h4 = textureSampleLevel(t1, s_lin, vec2f(b.x, a.y), 0.).rgb;
+  let l = vec4f(lum(h1), lum(h2), lum(h3), lum(h4)); let q = l / (1. + l); let l0 = lum(h0); HR = array<f32, 5>(l0 / (1. + l0), q.x, q.y, q.z, q.w);
+  let r = h4 * w12.x * w0.y + h2 * w0.x * w12.y + h0 * w12.x * w12.y + h1 * w3.x * w12.y + h3 * w12.x * w3.y; let w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / w, vec3f(0.));
 }
 // Motion of whatever is on screen; the sky only moves with the camera.
 // Fire is not in the motion buffer, only the road behind it is, so it and its reflection bring their own.
@@ -38,12 +41,13 @@ struct TO { @location(0) c: vec4f, @location(1) m: vec4f }
 @fragment fn taa(v: V) -> TO {
   // The picture was drawn shifted by the jitter, so each of its pixels shows the scene that much further back.
   let m = vec2i(F.res.xy) - 1; let J = -F.jitter.xy * F.res.xy; let P = v.uv * F.res.xy; let t = vec2i(floor(P - J)); let up = F.out.x * F.res.z; let kk = 1.9 * pow(up, 1.6); var bz = 0.; var bt = clamp(t, vec2i(0), m); var m1 = vec3f(0.); var m2 = vec3f(0.); var cur = vec3f(0.); var ws = 0.; var own = 1.; var zn = 0.; var dn = 9.; var bn = bt; var zf = 0.; var bf = bt;
-  let q0 = clamp(vec2i(P), vec2i(0), m); let z0 = textureLoad(t_depth, q0, 0); let note = vec4f(length(shut_(v.uv, q0, z0)), 1. / max(z0, 1.7e-5), 0., 1.);
+  let q0 = clamp(vec2i(P), vec2i(0), m); let z0 = textureLoad(t_depth, q0, 0);
   for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let q = clamp(t + vec2i(x, y), vec2i(0), m); let z = textureLoad(t_depth, q, 0); if (z > bz) { bz = z; bt = q; } let f = textureLoad(t0, q, 0); own = min(own, f.a); let c = ycc(tm(f.rgb)); m1 += c; m2 += c * c; let d = vec2f(t + vec2i(x, y)) + .5 + J - P; let w = exp(-kk * dot(d, d)); cur += c * w; ws += w; let dd = dot(d, d); if (dd < dn) { dn = dd; zn = z; bn = q; } if (z > zf) { zf = z; bf = q; } } }
   // Edges move with whatever is in front, but only the edges: a thin wire must not drag along the sign behind it. A pixel belongs to the
   // front if a sample nearby hit it, or if it already belonged to it a frame ago.
   bz = zn; bt = bn; if (zf > zn * 1.03) { let vf = motion(v.uv, bf, zf); let pf = v.uv - vf; let wf = away(bf, zf); let gf = textureGather(3, t1, s_lin, pf); let ff = fract(pf * F.out.xy - .5); let bw = vec4f((1. - ff.x) * ff.y, ff.x * ff.y, ff.x * (1. - ff.y), (1. - ff.x) * (1. - ff.y)); if (dot(bw, step(abs(gf - wf), vec4f(.04))) > .5) { bz = zf; bt = bf; } }
   let conf = sat(ws * .85); cur /= max(ws, 1e-5); m1 /= 9.; let sg = sqrt(max(m2 / 9. - m1 * m1, vec3f(0.))); let vel = motion(v.uv, bt, bz); let pu = v.uv - vel;
+  var own_v = vel; if (any(bt != q0)) { own_v = motion(v.uv, q0, z0); } let note = vec4f(length(select(shut(own_v), pan(v.uv, z0), K.g.w > .5)), 1. / max(z0, 1.7e-5), 0., 1.);
   // How far off this surface is now (kept with the picture, as a power of two), and how far off it was a frame ago.
   let far = 16.; let ld = select(log2(F.cloud_dark.w / max(bz, 1e-9)), far, bz <= 0.); if (any(pu < vec2f(0.)) || any(pu > vec2f(1.)) || F.origin.w < 1. || F.jitter.z > 7.5) { return TO(vec4f(itm(rgb(mix(m1, cur, conf))), ld), note); }
   let was = away(bt, bz);
@@ -54,7 +58,7 @@ struct TO { @location(0) c: vec4f, @location(1) m: vec4f }
   if (F.fire_r.z > 0.) { let o = fire_over(v.uv); let f = max(o.x, o.y * .6); a = mix(a, .72, f); trust *= 1. - f; }
   
   // A line thinner than a pixel is missed by many frames. Where the past shows such a line on the same surface, it is allowed to stay.
-  let still_ = trust * smoothstep(.35, .85, own) * step(zf, zn * 1.03); let ho = F.out.zw * 1.5; let r0 = lum(tm(textureSampleLevel(t1, s_lin, pu, 0.).rgb)); let r1 = lum(tm(textureSampleLevel(t1, s_lin, pu + vec2f(ho.x, 0.), 0.).rgb)); let r2 = lum(tm(textureSampleLevel(t1, s_lin, pu - vec2f(ho.x, 0.), 0.).rgb)); let r3 = lum(tm(textureSampleLevel(t1, s_lin, pu + vec2f(0., ho.y), 0.).rgb)); let r4 = lum(tm(textureSampleLevel(t1, s_lin, pu - vec2f(0., ho.y), 0.).rgb));
+  let still_ = trust * smoothstep(.35, .85, own) * step(zf, zn * 1.03); let r0 = HR[0]; let r1 = HR[1]; let r2 = HR[2]; let r3 = HR[3]; let r4 = HR[4];
   let ridge = max(min(abs(r0 - r1), abs(r0 - r2)) * step(0., (r0 - r1) * (r0 - r2)), min(abs(r0 - r3), abs(r0 - r4)) * step(0., (r0 - r3) * (r0 - r4)));
   let e = sg * mix(1.1, mix(1.5, 4., smoothstep(.35, .85, own)), trust) + 1e-4 + 2. * ridge * still_; let d = h - m1; let k = max(max(abs(d.x / e.x), abs(d.y / e.y)), abs(d.z / e.z)); if (k > 1.) { h = m1 + d / k; }
   a = mix(max(a, .16 * conf), a, trust); return TO(vec4f(itm(rgb(mix(h, cur, a))), ld), note);
@@ -106,8 +110,8 @@ fn agx_out(c: vec3f) -> vec3f { let m = mat3x3f(1.19688, -.0528968, -.0529716, -
 fn veil(uv: vec2f) -> f32 {
   let q = F.inv_vp * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), .05, 1.); let d = normalize(q.xyz / q.w - F.cam.xyz); let az = atan2(d.z, d.x); var s = 0.; let t = F.cam.w;
   for (var i = 0.; i < 3.; i += 1.) {
-    let x = az * (46. + 34. * i) + d.y * (3. + F.cdrift.w * 5.) + i * 17.3; let c = floor(x); let h = hash21(vec2f(c, i * 7. + 3.)); let y = d.y * (2.4 + 1.3 * i) + t * (3.4 + 1.6 * h - .5 * i) + h * 31.; let r = floor(y); let f = y - r; let k = hash21(vec2f(c * 1.7 + r * 3.1, i + 11.));
-    s += step(.42, k) * smoothstep(.0, .10, f) * smoothstep(.55, .12, f) * smoothstep(.13 + .05 * i, .0, abs(x - c - .3 - .4 * h)) * (1. - .22 * i);
+    let x = az * (46. + 34. * i) + d.y * (3. + F.cdrift.w * 5.) + i * 17.3; let c = floor(x); let h = hash21(vec2f(c, i * 7. + 3.)); let side = smoothstep(.13 + .05 * i, .0, abs(x - c - .3 - .4 * h)); if (side <= 0.) { continue; } let y = d.y * (2.4 + 1.3 * i) + t * (3.4 + 1.6 * h - .5 * i) + h * 31.; let r = floor(y); let f = y - r; let k = hash21(vec2f(c * 1.7 + r * 3.1, i + 11.));
+    s += step(.42, k) * smoothstep(.0, .10, f) * smoothstep(.55, .12, f) * side * (1. - .22 * i);
   }
   return s * smoothstep(.95, .4, abs(d.y));
 }
@@ -115,7 +119,7 @@ fn veil(uv: vec2f) -> f32 {
 // small lens showing the scene upside down. Returns where to look instead (in drop radii), the coverage and the distance out.
 fn beads(p: vec2f, cells: f32, wet: f32, seed: f32) -> vec4f {
   let q = p * cells; let c = floor(q); let h = hash22(c + seed); let t = F.cam.w * (.05 + .06 * h.x) + h.y * 7.; let life = fract(t); let g = hash22(c + seed + floor(t) * 3.7); if (g.x > wet) { return vec4f(0.); }
-  let d0 = (fract(q) - .5 - (g - .5) * .40) * vec2f(1., .84 + .1 * h.x); let an = atan2(d0.y, d0.x); let r = (.08 + .25 * g.y * g.y * g.y) * smoothstep(0., .04, life) * smoothstep(1., .55, life) * (1. + .13 * sin(an * 2. + h.x * 20.) + .08 * sin(an * 3. + h.y * 20.)); let d = d0 / max(r, 1e-3); let l = length(d); return vec4f(d, smoothstep(1., .74, l), l);
+  let d0 = (fract(q) - .5 - (g - .5) * .40) * vec2f(1., .84 + .1 * h.x); let most = (.08 + .25 * g.y * g.y * g.y) * 1.21; if (dot(d0, d0) > most * most) { return vec4f(0.); } let an = atan2(d0.y, d0.x); let r = (.08 + .25 * g.y * g.y * g.y) * smoothstep(0., .04, life) * smoothstep(1., .55, life) * (1. + .13 * sin(an * 2. + h.x * 20.) + .08 * sin(an * 3. + h.y * 20.)); let d = d0 / max(r, 1e-3); let l = length(d); return vec4f(d, smoothstep(1., .74, l), l);
 }
 fn runs(p: vec2f, wet: f32) -> vec4f {
   let n = 9.; let x = p.x * n; let c = floor(x); let h = hash22(vec2f(c, 41.)); let t = F.cam.w * (.10 + .09 * h.x) + h.y * 13.; let k = floor(t); let f = fract(t); let g = hash22(vec2f(c * 1.3, k * 2.1 + 5.)); if (g.x > wet * .6) { return vec4f(0.); }
@@ -134,7 +138,18 @@ fn bokeh(uv: vec2f, px: vec2f, amt: f32) -> vec3f {
   // Stills are drawn far larger than any screen: 72 points would lie so far apart that every bright edge repeats as thin outlines.
   let big = F.jitter.w > 1.5 && R > 30.; let N = select(72, 400, big); let j = select(0., ign(px, 0.) * 6.283, big);
   if (big) { c = min(c, vec3f(40.)) * .05; w = .05; } // or a bright letter keeps a sharp ghost of itself
-  for (var i = 1; i < N; i++) { let r = sqrt(f32(i) / f32(N - 1)); let a = f32(i) * 2.39996 + j; let u = uv + vec2f(cos(a), sin(a)) * r * R * F.out.zw; let zs = textureLoad(t_depth, clamp(vec2i(u * F.res.xy), vec2i(0), m), 0); let cs = lens_c(zs, fz) * amt; let near = select(min(cs, coc), cs, zs > zc); let k = smoothstep(r - .12, r + .02, near); let s = min(textureSampleLevel(t0, s_lin, u, 0.).rgb, vec3f(40.)); let b = k * (1. + min(lum(s), 8.) * .5); c += s * b; w += b; } return c / w;
+  let far = .12 + max(coc, .30 * amt); // nothing further out than this can reach the point: things in front of the car are never blurrier than that
+  for (var i = 1; i < N; i++) { let r = sqrt(f32(i) / f32(N - 1)); if (r > far) { break; } let a = f32(i) * 2.39996 + j; let u = uv + vec2f(cos(a), sin(a)) * r * R * F.out.zw; let zs = textureLoad(t_depth, clamp(vec2i(u * F.res.xy), vec2i(0), m), 0); let cs = lens_c(zs, fz) * amt; let near = select(min(cs, coc), cs, zs > zc); let k = smoothstep(r - .12, r + .02, near); let s = min(textureSampleLevel(t0, s_lin, u, 0.).rgb, vec3f(40.)); let b = k * (1. + min(lum(s), 8.) * .5); c += s * b; w += b; } return c / w;
+}
+// The blur is worked out for every second pixel only: it is wide and soft. How far out of focus each one is goes along, so that the full picture
+// can pick what belongs to it: whatever is sharp stays exactly as it was drawn.
+@group(0) @binding(11) var t5: texture_2d<f32>;
+@fragment fn defocus(v: V) -> @location(0) vec4f { let fz = max(length(F.car.xyz - F.cam.xyz), 2.); let z = textureLoad(t_depth, clamp(vec2i(v.uv * F.res.xy), vec2i(0), vec2i(F.res.xy) - 1), 0); let k = lens_c(z, fz); return vec4f(select(bokeh(v.uv, v.p.xy, K.d.z), textureSampleLevel(t0, s_lin, v.uv, 0.).rgb, k < .012), k); }
+fn melt(uv: vec2f, c: vec3f) -> vec3f {
+  let k = lens_c(textureLoad(t_depth, clamp(vec2i(uv * F.res.xy), vec2i(0), vec2i(F.res.xy) - 1), 0), max(length(F.car.xyz - F.cam.xyz), 2.)); let R = 15. * F.out.y / 1080. * K.d.z * k; if (R < .35) { return c; }
+  let n = vec2f(textureDimensions(t5)); let q = uv * n - .5; let i = vec2i(floor(q)); let f = fract(q); let m = vec2i(n) - 1; var s = vec3f(0.); var w = 0.;
+  for (var j = 0; j < 4; j++) { let o = vec2i(j & 1, j >> 1u); let e = textureLoad(t5, clamp(i + o, vec2i(0), m), 0); let b = mix(1. - f.x, f.x, f32(o.x)) * mix(1. - f.y, f.y, f32(o.y)) * max(1. - abs(e.a - k) * 5., 0.) + 1e-5; s += e.rgb * b; w += b; }
+  return mix(c, s / w, smoothstep(.35, 1.6, R));
 }
 // While driving, the lens only lets go of what is very far away and what is almost touching it. The road in between is sharp.
 fn drive_c(l: f32) -> f32 { let d = .1 * l; return max(smoothstep(110., 520., d) * .42, smoothstep(3.6, 1.5, d)); }
@@ -193,15 +208,26 @@ fn tone(c: vec3f, k: f32) -> vec3f { let x = clamp(c, vec3f(0.), vec3f(1.)); ret
 fn film_(c0: vec3f) -> vec3f {
   let c = tone(c0, K.g.x); var o = vec3f(dot(c, K.h[0].xyz), dot(c, K.h[1].xyz), dot(c, K.h[2].xyz)); let y = sat(lum(o)); o += vec3f(K.h[0].w, K.h[1].w, K.h[2].w) * (1. - y) * (1. - y) + K.l.xyz * y * y; o = tone(o, K.l.w); o = K.m.w * .16 + o * (1. - K.m.w * .22); return mix(c, max(o, vec3f(0.)), K.g.y);
 }
+/// The water on the glass at one spot: where to look instead, how much of it is water, how far out from the middle of the drop.
+fn drops(uv: vec2f) -> vec4f {
+  if (K.d.x <= .02 || F.jitter.z > 0.) { return vec4f(0.); } // the middle stays clearest, so the road can always be read
+  let as_ = F.out.x * F.out.w; let p = vec2f(uv.x * as_, uv.y); let e = uv - vec2f(.5, .55); let wet = K.d.x * mix(.22, 1., smoothstep(.03, .24, dot(e, e))); var film = beads(p, 7., wet * .50, 3.); var fr = .34; if (film.z < .05) { film = beads(p + 7.3, 19., wet * .42, 19.); fr = .26; } let r = runs(p, wet); if (r.z > film.z) { film = r; fr = .22; }
+  return vec4f(film.xy * fr * (.45 + .55 * film.w * film.w), film.zw);
+}
+// Drops and falling threads are soft shapes: worked out for every second pixel, once a frame. Weighted by the water, so that nothing dry leaks
+// into the rim of a drop.
+@group(0) @binding(12) var t_film: texture_2d<f32>;
+@group(0) @binding(13) var t_veil: texture_2d<f32>;
+struct GO { @location(0) film: vec4f, @location(1) veil: vec4f }
+@fragment fn glass_(v: V) -> GO { let f = drops(v.uv); var t = 0.; if (F.weather.y > .02) { t = veil(v.uv); } return GO(vec4f(f.xy * f.z, f.z, f.w * f.z), vec4f(t)); }
 fn develop(v0: V) -> vec4f {
-  let v = v0; let as_ = F.out.x * F.out.w; var film = vec4f(0.); var fr_ = 0.;
-  if (K.d.x > .02 && F.jitter.z <= 0.) { // the middle stays clearest, so the road can always be read
-    let p = vec2f(v.uv.x * as_, v.uv.y); let e = v.uv - vec2f(.5, .55); let wet = K.d.x * mix(.22, 1., smoothstep(.03, .24, dot(e, e))); film = beads(p, 7., wet * .50, 3.); fr_ = .34; if (film.z < .05) { film = beads(p + 7.3, 19., wet * .42, 19.); fr_ = .26; } let r = runs(p, wet); if (r.z > film.z) { film = r; fr_ = .22; }
-  }
+  let v = v0; let as_ = F.out.x * F.out.w; var film = vec4f(0.);
+  if (F.jitter.w > .5) { film = drops(v.uv); } else if (K.d.x > .02 && F.jitter.z <= 0.) { film = textureSampleLevel(t_film, s_lin, v.uv, 0.); film = vec4f(film.xy / max(film.z, 1e-4), film.z, film.w / max(film.z, 1e-4)); }
   let ctr = v0.uv - .5; let r2 = dot(ctr, ctr); let o = F.out.zw; if (F.jitter.z > 0.) { return vec4f(textureSampleLevel(t0, s_lin, v.uv, 0.).rgb, 1.); }
-  let vt = length(textureSampleLevel(t3, s_lin, v.uv, 0.).xy); var c = vec3f(0.); let moving = smoothstep(1.2, 3.5, vt);
+  let vt = length(textureSampleLevel(t3, s_lin, v.uv, 0.).xy); let here = textureSampleLevel(t0, s_lin, v.uv, 0.).rgb; var c = here; let moving = smoothstep(1.2, 3.5, vt);
+  if (K.d.z <= .02) {
   if (moving < 1.) { // contrast-aware sharpening gives back what the filter softened, without halos
-    let m = textureSampleLevel(t0, s_lin, v.uv, 0.).rgb; let n = textureSampleLevel(t0, s_lin, v.uv - vec2f(0., o.y), 0.).rgb; let s = textureSampleLevel(t0, s_lin, v.uv + vec2f(0., o.y), 0.).rgb; let w = textureSampleLevel(t0, s_lin, v.uv - vec2f(o.x, 0.), 0.).rgb; let e = textureSampleLevel(t0, s_lin, v.uv + vec2f(o.x, 0.), 0.).rgb;
+    let m = here; let n = textureSampleLevel(t0, s_lin, v.uv - vec2f(0., o.y), 0.).rgb; let s = textureSampleLevel(t0, s_lin, v.uv + vec2f(0., o.y), 0.).rgb; let w = textureSampleLevel(t0, s_lin, v.uv - vec2f(o.x, 0.), 0.).rgb; let e = textureSampleLevel(t0, s_lin, v.uv + vec2f(o.x, 0.), 0.).rgb;
     let k = vec3f(lum(n), lum(s), lum(w)); let le = lum(e); let lm = lum(m); let mn = min(min(min(k.x, k.y), min(k.z, le)), lm); let mx = max(max(max(k.x, k.y), max(k.z, le)), lm); let amp = sqrt(sat(min(mn, max(mx * 1.6 - mx, 0.) + mn * .4) / max(mx, 1e-5))) * -.165; c = max((n + s + w + e) * amp + m, vec3f(0.)) / (1. + 4. * amp);
   }
   if (moving > 0.) { c = mix(c, blurred(v.uv, v.p.xy), moving); }
@@ -215,14 +241,14 @@ fn develop(v0: V) -> vec4f {
   // A drop is a very short lens: the whole view is squeezed into it upside down, so its lower edge holds the sky and whatever
   // lights are really there. Nothing is painted on. Towards the rim light can no longer get through.
   if (film.z > .01) {
-    let k = fr_ * (.45 + .55 * film.w * film.w); let at = v.uv - film.xy * k * vec2f(1. / as_, 1.); let j = ign(v.p.xy, F.origin.w) * 6.2832; let sp = k * .16; var g = vec3f(0.);
+    let k = length(film.xy) / max(film.w, .02); let at = v.uv - film.xy * vec2f(1. / as_, 1.); let j = ign(v.p.xy, F.origin.w) * 6.2832; let sp = k * .16; var g = vec3f(0.);
     for (var i = 0; i < 8; i++) { let q = sqrt((f32(i) + .5) / 8.) * sp; let an = f32(i) * 2.39996 + j; g += min(textureSampleLevel(t0, s_lin, clamp(at + vec2f(cos(an) / as_, sin(an)) * q, vec2f(.002), vec2f(.998)), 0.).rgb, vec3f(30.)) * .125; }
     let soft = textureSampleLevel(t1, s_lin, clamp(at, vec2f(.002), vec2f(.998)), 0.).rgb / 5.; g = mix(g, soft, .35) * (1. - .55 * smoothstep(.62, 1., film.w)); c = mix(c, g, film.z);
   }
-  if (K.d.z > .02) { c = bokeh(v.uv, v.p.xy, K.d.z); }
+  } else { if (F.jitter.w > 1.5) { c = bokeh(v.uv, v.p.xy, K.d.z); } else { c = melt(v.uv, c); } }
   // The faintest colour fringe towards the corners, as real glass has.
-  let here = textureSampleLevel(t0, s_lin, v.uv, 0.).rgb; let ca = ctr * (smoothstep(.06, .5, r2) * .0034 * (1. - moving) + K.d.y * .022 * sqrt(r2)); if ((r2 > .06 || K.d.y > .02) && film.z < .01 && K.d.z < .02 && K.g.w < .5) { c = vec3f(c.r + textureSampleLevel(t0, s_lin, v.uv + ca, 0.).r - here.r, c.g, c.b + textureSampleLevel(t0, s_lin, v.uv - ca, 0.).b - here.b); }
-  c = max(c, vec3f(0.)); let halo4 = textureSampleLevel(t1, s_lin, v.uv, 0.) / 5.; let halo = halo4.rgb; if (F.weather.y > .02) { c += (halo * .8 + c * .5 + vec3f(.004, .005, .007)) * veil(v.uv) * F.weather.y * F.weather.y * .55; } { // Bloom: light scattered in the lens. A little of everything spreads, and whatever outshines the picture spreads much more.
+  let ca = ctr * (smoothstep(.06, .5, r2) * .0034 * (1. - moving) + K.d.y * .022 * sqrt(r2)); if ((r2 > .06 || K.d.y > .02) && film.z < .01 && K.d.z < .02 && K.g.w < .5) { c = vec3f(c.r + textureSampleLevel(t0, s_lin, v.uv + ca, 0.).r - here.r, c.g, c.b + textureSampleLevel(t0, s_lin, v.uv - ca, 0.).b - here.b); }
+  c = max(c, vec3f(0.)); let halo4 = textureSampleLevel(t1, s_lin, v.uv, 0.) / 5.; let halo = halo4.rgb; if (F.weather.y > .02) { var fall_ = 0.; if (F.jitter.w > .5) { fall_ = veil(v.uv); } else { fall_ = textureSampleLevel(t_veil, s_lin, v.uv, 0.).r; } c += (halo * .8 + c * .5 + vec3f(.004, .005, .007)) * fall_ * F.weather.y * F.weather.y * .55; } { // Bloom: light scattered in the lens. A little of everything spreads, and whatever outshines the picture spreads much more.
     if (K.e.z > 0.) { let E = Xr[0] * exp2(K.c.w); return vec4f(lum(c) * E / 8., halo4.a * E, max(c.r, max(c.g, c.b)) * E / 8., 1.); }
     c = mix(c, halo, .07) + halo / max(lum(halo), 1e-5) * halo4.a * K.e.x * mix(.35, 1., F.weather.w) / (1. + .9 * max(c.r, max(c.g, c.b)) * Xr[0] * exp2(K.c.w)); } c += flare(v0.uv) + textureSampleLevel(t4, s_lin, v.uv, 0.).rgb * K.e.y; c *= Xr[0] * exp2(K.c.w); c *= K.b.rgb; let fall = 1. / sq(1. + r2 * (.55 + .5 * K.d.w + .8 * K.d.y)); c *= mix(1., fall, K.a.x * 4.); let hdr = c;
   c = agx(c); c = pow(max(c + K.c.rgb * (1. - c), vec3f(0.)), vec3f(1.12)); let y = lum(c); c = max(mix(vec3f(y), c, K.b.w * 1.38), vec3f(0.)); c = agx_out(c); if (F.glow.w > .01) { let q = smoothstep(.02, .62, lum(c)); c = max(c * mix(vec3f(1.), mix(vec3f(.80, .95, 1.26), vec3f(1.06, 1.0, .90), q), F.glow.w * .75), vec3f(0.)); } if (K.g.w > .5) { c = film_(c); } { let gp = floor(v0.p.xy * 1080. / max(F.out.y, 720.) * 1.05); let gt = floor(F.cam.w * 24.) * 13.7; let g = hash21(gp + fract(gt * .137) * 91.7) + hash21(gp.yx + fract(gt * .271) * 57.3) - 1.; c += g * K.a.y * (.35 + 1.3 * sqrt(sat(y)) * (1. - .72 * sat(y))) * vec3f(1.04, .97, 1.08); }

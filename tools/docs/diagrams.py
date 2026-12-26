@@ -87,10 +87,10 @@ def frame():
 
 
 def picture():
-    p = Pic('picture', 1000, 420, 'How a picture is built: surroundings, surfaces, half-size helpers, lighting, lens and film')
+    p = Pic('picture', 1000, 420, 'How a picture is built: surroundings, surfaces, smaller helper pictures, lighting, lens and film')
     C = [('Surroundings', SUN, ['Sky and clouds', 'Sun shadows', 'Bounced light', 'Reflections around', 'the car'], 'prepared, reused'),
          ('Surfaces', ROSE, ['For every pixel:', 'own colour', 'direction it faces', 'material', 'movement, distance'], 'no light yet'),
-         ('Helpers', LILAC, ['Dark corners', 'Road reflections', 'Light in the air', 'Which lamps reach', 'which spot'], 'mostly half size'),
+         ('Helpers', LILAC, ['Dark corners', 'Road reflections', 'Light in the air', 'Which lamps reach', 'which spot'], 'half size or smaller'),
          ('Lighting', SKY, ['Sun, sky, lamps', 'Bounced light', 'Reflections', 'Car windows', 'Smoke, rain, fire'], 'real brightness, HDR'),
          ('Lens and film', MINT, ['Steady and sharpen', 'Motion blur', 'Glow, lens flare', 'Exposure', 'Drops, film grain'], 'to the screen')]
     for i, (t, c, b, f) in enumerate(C):

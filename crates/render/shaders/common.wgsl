@@ -39,9 +39,10 @@ struct Frame {
   fire_v: vec4f,     // screen motion of the flame, and of its mirror image
   fire_r: vec4f,     // their widths on screen, z burning or not
   sky_a: vec4f,      // the older cloud picture: how far the clouds have moved since (km), its layer, how much of the newer one shows
-  sky_b: vec4f,      // the newer one: the same, its layer
+  sky_b: vec4f,      // the newer one: the same, its layer; w and small.w: how far the middle of the far shadow map has fallen behind
   hill: mat4x4f,     // the hills seen from the sun
   car_up: vec4f,     // which way is up on the piece of road the car stands on
+  small: vec4f,      // pixels per pixel of the small helper pictures (2 to 3), 1 / that, where in its cell the sampled one lies
 }
 const PI = 3.14159265;
 const GN = vec3f(48., 12., 48.);
@@ -74,5 +75,9 @@ fn hg(mu: f32, g: f32) -> f32 { return (1. - g * g) / (4. * PI * pow(1. + g * g 
 fn cbrt(x: f32) -> f32 { return sign(x) * pow(abs(x), 1. / 3.); }
 fn cloud_uv(d: vec3f) -> vec2f { let b = atan2(d.z, d.x) / PI / .45; let k = sqrt(b * b * .25 + .0676244); let t = cbrt(b * .5 + k) + cbrt(b * .5 - k); return vec2f(t * .5 + .5, clamp(pow(asin(clamp(d.y, 0., 1.)) / (PI * .5), 1. / 1.7), .001, .999)); }
 fn basis(n: vec3f) -> mat3x3f { let s = select(-1., 1., n.z >= 0.); let a = -1. / (s + n.z); let b = n.x * n.y * a; return mat3x3f(vec3f(1. + s * n.x * n.x * a, s * b, -s * n.x), vec3f(b, s + n.y * n.y * a, -n.y), n); }
-/// Tiles across, in the notes on where shadows have edges.
-fn shade_w(w: f32) -> u32 { return (u32(w) + 7u) / 8u; }
+/// Tiles across, in the notes on where shadows have edges: four small pixels each, `w` of which make a row.
+fn shade_w(w: u32) -> u32 { return (w + 3u) / 4u; }
+/// The full-size pixel a small one stands for, `k` being how many fit side by side, and the way back: small pixels, for weighing four of them.
+fn big(t: vec2i, k: f32) -> vec2i { return vec2i((vec2f(t) + .5) * k - .25); }
+/// Which of the four half-size pixels the fog looks at this frame.
+fn fog_at(frame: f32) -> vec2i { let k = i32(frame) & 3; return vec2i(((k + 1) >> 1u) & 1, k >> 1u); }

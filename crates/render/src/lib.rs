@@ -81,13 +81,14 @@ const TUFTS: f32 = 98.0;
 const PANO: (u32, u32) = (1024, 512);
 
 /// Frames spent painting one cloud picture, and dissolving into the last.
-const CLOUD_FRAMES: u32 = 128;
+const CLOUD_FRAMES: u32 = 192;
 /// Three cloud pictures take turns: the sky dissolves from `a` to `b` while the third is painted out of sight.
 #[derive(Clone, Copy, Default)]
-struct Deck { step: u32, a: usize, at: [Vec4; 3], live: bool }
+struct Deck { step: u32, a: usize, at: [Vec4; 3], live: bool, /// Only one picture painted so far: it stands for both.
+    first: bool }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
-struct FrameU { vp: Mat4, vp_nj: Mat4, inv_vp: Mat4, prev_vp: Mat4, shadow: [Mat4; 3], cam: Vec4, light: Vec4, light_col: Vec4, sun: Vec4, zenith: Vec4, mid: Vec4, horizon: Vec4, glow: Vec4, cloud_lit: Vec4, cloud_dark: Vec4, res: Vec4, jitter: Vec4, origin: Vec4, weather: Vec4, fog: Vec4, gi: Vec4, gi_prev: Vec4, hc: Vec4, car: Vec4, car_fwd: Vec4, car_misc: Vec4, counts: Vec4, atm: Vec4, night_lo: Vec4, night_hi: Vec4, cloudp: Vec4, cdrift: Vec4, clight: Vec4, out: Vec4, cube_at: [Vec4; 6], fine: Vec4, fire: [Vec4; 4], fire_a: Vec4, fire_b: Vec4, fire_s: [Vec4; 4], fire_v: Vec4, fire_r: Vec4, sky_a: Vec4, sky_b: Vec4, hill: Mat4, car_up: Vec4 }
+struct FrameU { vp: Mat4, vp_nj: Mat4, inv_vp: Mat4, prev_vp: Mat4, shadow: [Mat4; 3], cam: Vec4, light: Vec4, light_col: Vec4, sun: Vec4, zenith: Vec4, mid: Vec4, horizon: Vec4, glow: Vec4, cloud_lit: Vec4, cloud_dark: Vec4, res: Vec4, jitter: Vec4, origin: Vec4, weather: Vec4, fog: Vec4, gi: Vec4, gi_prev: Vec4, hc: Vec4, car: Vec4, car_fwd: Vec4, car_misc: Vec4, counts: Vec4, atm: Vec4, night_lo: Vec4, night_hi: Vec4, cloudp: Vec4, cdrift: Vec4, clight: Vec4, out: Vec4, cube_at: [Vec4; 6], fine: Vec4, fire: [Vec4; 4], fire_a: Vec4, fire_b: Vec4, fire_s: [Vec4; 4], fire_v: Vec4, fire_r: Vec4, sky_a: Vec4, sky_b: Vec4, hill: Mat4, car_up: Vec4, small: Vec4 }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
 struct Inst { r: [Vec4; 3], tint: [u8; 4], tint2: [u8; 4], glow: f32, flex: f32 }
@@ -227,10 +228,11 @@ impl Stage {
 }
 
 struct Targets { /// Half-size occlusion and reflections, and the one-off hand-over from another resolution.
-    past: [[Tex; 2]; 2], carry: Option<BindGroup>, ga: Tex, gn: Tex, gm: Tex, gv: Tex, depth: Tex, hdr: Tex, soft: [Tex; 2], lens: Tex, hist: [Tex; 2], tiles: [Tex; 2], bloom: Vec<Tex>, flare: [Tex; 2], w: u32, h: u32, groups: Vec<Groups> }
-struct Groups { light: BindGroup, half: BindGroup, mist: BindGroup, fine: BindGroup, shade: BindGroup, screen: BindGroup, out: [BindGroup; 3], resolve: BindGroup, resolve_out: BindGroup, tile: BindGroup, tile_max: BindGroup, fx: BindGroup, soft: BindGroup, taa: BindGroup, down: Vec<BindGroup>, up: Vec<BindGroup>, flare: [BindGroup; 3], expose: BindGroup, last: BindGroup }
-struct Layouts { half: BindGroupLayout, mist: BindGroupLayout, fine: BindGroupLayout, shade: BindGroupLayout, scene: BindGroupLayout, inst: BindGroupLayout, cube: BindGroupLayout, pane: BindGroupLayout, gi: BindGroupLayout, gi_out: BindGroupLayout, rl_out: BindGroupLayout, screen: BindGroupLayout, screen_out: BindGroupLayout, light: BindGroupLayout, fx: BindGroupLayout, post: BindGroupLayout, expose: BindGroupLayout, mip: BindGroupLayout, art: BindGroupLayout, conv_cube: BindGroupLayout, resolve: BindGroupLayout, pano: BindGroupLayout, atmo: BindGroupLayout, cloud: BindGroupLayout, cloud_sz: BindGroupLayout, decal: BindGroupLayout }
-struct Pipes { flare: [RenderPipeline; 3], half: ComputePipeline, mist: ComputePipeline, fine: ComputePipeline, shade: ComputePipeline, gbuf: RenderPipeline, gbuf_cut: RenderPipeline, shadow_cut: RenderPipeline, water: RenderPipeline, decal: RenderPipeline, pane: RenderPipeline, shadow: RenderPipeline, c_ground: RenderPipeline, c_over: RenderPipeline, c_over_chunk: RenderPipeline, c_low: RenderPipeline, c_low_chunk: RenderPipeline, cube: RenderPipeline, cube_sky: RenderPipeline, pano: RenderPipeline, atmo: RenderPipeline, cloud: RenderPipeline, conv: RenderPipeline, conv_cube: RenderPipeline, tile: RenderPipeline, tile_max: RenderPipeline, light: RenderPipeline, fx: RenderPipeline, soft: RenderPipeline, lay: RenderPipeline, taa: RenderPipeline, down0: RenderPipeline, down: RenderPipeline, up: RenderPipeline, last: RenderPipeline, photo: RenderPipeline, develop: RenderPipeline, relight: ComputePipeline, probes: ComputePipeline, ao: ComputePipeline, ssr: ComputePipeline, fog: ComputePipeline, resolve: ComputePipeline, expose: ComputePipeline }
+    past: [[Tex; 2]; 2], carry: Option<BindGroup>, ga: Tex, gn: Tex, gm: Tex, gv: Tex, depth: Tex, hdr: Tex, soft: [Tex; 2], lens: Tex, blur: Tex, glass: [Tex; 2], hist: [Tex; 2], tiles: [Tex; 2], bloom: Vec<Tex>, flare: [Tex; 2], w: u32, h: u32, /// Size of the small helper pictures, and how many full pixels fit across one of theirs.
+    hw: u32, hh: u32, k: f32, groups: Vec<Groups> }
+struct Groups { damp: BindGroup, light: BindGroup, sky: BindGroup, half: BindGroup, mist: BindGroup, fine: BindGroup, shade: BindGroup, screen: BindGroup, out: [BindGroup; 3], resolve: BindGroup, resolve_out: BindGroup, tile: BindGroup, tile_max: BindGroup, fx: BindGroup, soft: BindGroup, taa: BindGroup, down: Vec<BindGroup>, up: Vec<BindGroup>, flare: [BindGroup; 3], expose: BindGroup, last: BindGroup, defocus: BindGroup }
+struct Layouts { damp: BindGroupLayout, sky: BindGroupLayout, flame: BindGroupLayout, half: BindGroupLayout, mist: BindGroupLayout, fine: BindGroupLayout, shade: BindGroupLayout, scene: BindGroupLayout, inst: BindGroupLayout, cube: BindGroupLayout, pane: BindGroupLayout, gi: BindGroupLayout, gi_out: BindGroupLayout, rl_out: BindGroupLayout, screen: BindGroupLayout, screen_out: BindGroupLayout, light: BindGroupLayout, fx: BindGroupLayout, post: BindGroupLayout, expose: BindGroupLayout, mip: BindGroupLayout, art: BindGroupLayout, conv_cube: BindGroupLayout, conv: BindGroupLayout, resolve: BindGroupLayout, pano: BindGroupLayout, atmo: BindGroupLayout, cloud: BindGroupLayout, cloud_sz: BindGroupLayout, decal: BindGroupLayout }
+struct Pipes { damp: ComputePipeline, defocus: RenderPipeline, glass: RenderPipeline, flame: ComputePipeline, sky: RenderPipeline, calm: RenderPipeline, flare: [RenderPipeline; 3], half: ComputePipeline, mist: ComputePipeline, fine: ComputePipeline, shade: ComputePipeline, gbuf: RenderPipeline, gbuf_cut: RenderPipeline, shadow_cut: RenderPipeline, water: RenderPipeline, decal: RenderPipeline, pane: RenderPipeline, shadow: RenderPipeline, c_ground: RenderPipeline, c_over: RenderPipeline, c_over_chunk: RenderPipeline, c_low: RenderPipeline, c_low_chunk: RenderPipeline, cube: RenderPipeline, cube_sky: RenderPipeline, pano: RenderPipeline, atmo: RenderPipeline, cloud: RenderPipeline, conv: ComputePipeline, conv_cube: ComputePipeline, tile: RenderPipeline, tile_max: RenderPipeline, light: RenderPipeline, fx: RenderPipeline, soft: RenderPipeline, lay: RenderPipeline, taa: RenderPipeline, down0: RenderPipeline, down: RenderPipeline, up: RenderPipeline, last: RenderPipeline, photo: RenderPipeline, develop: RenderPipeline, relight: ComputePipeline, probes: ComputePipeline, ao: ComputePipeline, ssr: ComputePipeline, fog: ComputePipeline, resolve: ComputePipeline, expose: ComputePipeline }
 const PASSES: usize = 9;
 const MAIN: usize = 0;
 const S0: usize = 1;
@@ -270,11 +272,17 @@ pub struct Renderer {
     vb: Buffer,
     ib: Buffer,
     blocks: HashMap<Key, BlockG>,
+    /// Parts of the next run's world, already on the chip while the menu is still showing.
+    ahead: HashMap<Key, BlockG>,
+    /// The world was just swapped for the one sent ahead. Until then its parts must not be mistaken for the present ones: both use the same keys.
+    moved: bool,
     frame_b: Buffer,
     look_b: Buffer,
     lamp_b: Buffer,
     tile_b: Buffer,
     fine_b: Buffer,
+    flame_b: Buffer,
+    g_flame: BindGroup,
     inst_b: Buffer,
     dyn_b: [Buffer; 2],
     fx_b: Buffer,
@@ -363,20 +371,22 @@ impl Renderer {
             gi: layout(d, cs, &[(0, Uni), (1, T2), (2, T2u), (3, T2), (4, T2u), (5, T2u), (6, D2a), (7, Cmp), (8, T3), (9, T3), (10, T3), (11, Samp), (12, T2), (13, T2), (14, T2), (15, Ro)]),
             gi_out: layout(d, cs, &[(0, W3(HDR)), (1, W3(HDR)), (2, W3(HDR))]),
             rl_out: layout(d, cs, &[(0, W2(HDR)), (1, W2(HDR))]),
-            screen: layout(d, cs, &[(0, Uni), (1, D2), (2, T2), (3, T2), (4, T2), (5, Samp), (6, D2a), (7, Cmp), (8, T3), (9, T3), (10, T3), (11, Samp), (12, T2), (13, Ro), (14, T2), (15, Ro), (16, Cube), (17, T2u), (18, D2)]),
-            half: layout(d, cs, &[(0, D2), (1, W2(TextureFormat::R32Float))]),
-            mist: layout(d, cs, &[(0, T2u), (1, T2u), (2, W2(HDR))]),
+            screen: layout(d, cs, &[(0, Uni), (1, D2), (2, T2), (3, T2), (4, T2), (5, Samp), (6, D2a), (7, Cmp), (8, T3), (9, T3), (10, T3), (11, Samp), (12, T2), (13, Ro), (14, T2), (15, Ro), (16, Cube), (17, T2u), (18, D2), (19, T2)]),
+            half: layout(d, cs, &[(0, D2), (1, W2(TextureFormat::R32Float)), (2, T2), (3, W2(HDR))]),
+            mist: layout(d, cs, &[(0, T2u), (1, T2u), (2, W2(HDR)), (3, Uni)]),
             fine: layout(d, cs, &[(0, Uni), (1, T2u), (2, Ro), (3, Ro), (4, Rw)]),
             shade: layout(d, cs, &[(0, Uni), (1, T2u), (2, T2), (3, D2a), (4, Rw)]),
             screen_out: layout(d, cs, &[(0, W2(HDR))]),
-            light: layout(d, vsf, &[(0, Uni), (1, T2), (2, T2), (3, T2), (4, D2), (5, T2), (6, T2), (7, T2), (8, D2a), (9, Cmp), (10, T3), (11, T3), (12, T3), (13, T2), (14, T2), (15, Samp), (16, Samp), (17, Ro), (18, Cube), (19, T2), (20, T2a), (21, Ro), (22, Ro)]),
+            light: layout(d, vsf, &[(0, Uni), (1, T2), (2, T2), (3, T2), (4, D2), (5, T2), (6, T2), (7, T2), (8, D2a), (9, Cmp), (10, T3), (11, T3), (12, T3), (13, T2), (14, T2), (15, Samp), (16, Samp), (17, Ro), (18, Cube), (21, Ro), (22, Ro), (23, Ro), (24, T2u), (25, T2)]),
+            sky: layout(d, vsf, &[(0, Uni), (7, T2), (14, T2), (15, Samp), (16, Samp), (19, T2), (20, T2a)]),
+            flame: layout(d, cs, &[(0, Uni), (14, T2), (15, Samp), (23, Rw)]),
             fx: layout(d, vsf, &[(0, Uni), (1, Ro), (2, T2), (3, Samp), (4, D2), (5, D2a), (6, Cmp), (7, T3), (8, T3), (9, T3), (10, Ro), (11, T2a), (12, Samp), (13, T2), (14, T2)]),
-            post: layout(d, fs, &[(0, Uni), (1, T2), (2, T2), (3, T2), (4, D2), (5, Samp), (7, Ro), (8, Uni), (9, T2), (10, T2)]),
+            post: layout(d, fs, &[(0, Uni), (1, T2), (2, T2), (3, T2), (4, D2), (5, Samp), (7, Ro), (8, Uni), (9, T2), (10, T2), (11, T2), (12, T2), (13, T2)]),
             expose: layout(d, cs, &[(0, Uni), (1, T2), (6, Rw)]),
             mip: layout(d, fs, &[(0, T2), (1, Samp)]),
             art: layout(d, fs, &[(0, T2), (1, T2)]),
-            conv_cube: layout(d, vsf, &[(0, Cube), (1, Samp), (2, Uni)]),
-            resolve: layout(d, cs, &[(0, Uni), (1, D2), (2, T2), (3, T2), (4, T2), (5, T2), (6, T2), (7, T2), (8, T2), (9, Samp), (10, T2u)]),
+            conv_cube: layout(d, cs, &[(0, Cube), (1, Samp), (2, Uni), (3, W2(HDR))]), conv: layout(d, cs, &[(0, T2), (1, Samp), (2, W2(HDR))]),
+            damp: layout(d, cs, &[(0, Uni), (1, T2), (2, T2), (3, W2(HDR))]), resolve: layout(d, cs, &[(0, Uni), (1, D2), (3, T2), (4, T2), (5, T2), (6, T2), (7, T2), (8, T2), (9, Samp), (10, T2u), (11, T2)]),
             pano: layout(d, fs, &[(0, Uni), (1, T2), (2, Samp), (3, T2), (4, T2a), (5, Samp)]),
             atmo: layout(d, fs, &[(0, Uni), (1, T2), (2, T2), (3, Samp)]),
             cloud: layout(d, fs, &[(0, Uni), (1, T3), (2, T2), (3, Samp)]),
@@ -402,7 +412,9 @@ impl Renderer {
         let m_decal = shader(d, "decal", &[common, wgsl!("decal.wgsl")]);
         let m_gi = shader(d, "gi", &[common, wgsl!("gi.wgsl")]);
         let m_screen = shader(d, "screen", &[common, fire_over, wgsl!("screen.wgsl")]);
-        let m_light = shader(d, "light", &[common, fire, mirror, wgsl!("light.wgsl"), sky]);
+        // Lighting comes in two versions: the flame's code slows every pixel down even while nothing burns.
+        let m_light = shader(d, "light", &["const FIRE = true;\n", common, fire, mirror, wgsl!("light.wgsl"), sky]);
+        let m_calm = shader(d, "light, no flame", &["const FIRE = false;\n", common, fire, mirror, wgsl!("light.wgsl"), sky]);
         let m_pano = shader(d, "pano", &[common, wgsl!("pano.wgsl"), sky]);
         let m_atmo = shader(d, "atmo", &[common, wgsl!("atmo.wgsl")]);
         let m_cloud = shader(d, "clouds", &[common, wgsl!("clouds.wgsl")]);
@@ -433,6 +445,8 @@ impl Renderer {
         let gr = CompareFunction::Greater;
         // Full-screen work inside the main pass, which keeps the depth buffer attached but untouched.
         let over = Some((DEPTH, false, CompareFunction::Always));
+        // Drawn at the far end of the depth range these two share the picture between them: what stands in front of the sky, and the sky.
+        let (land, bare) = (Some((DEPTH, false, CompareFunction::Less)), Some((DEPTH, false, CompareFunction::Equal)));
         let p = Pipes {
             gbuf: rp("gbuffer", &m_scene, "vs", Some("fs"), &[&l.scene, &l.inst], vb(), &g4, Some((DEPTH, true, gr))),
             gbuf_cut: rp("gbuffer cut", &m_scene, "vs", Some("fs_cut"), &[&l.scene, &l.inst], vb(), &g4, Some((DEPTH, true, gr))),
@@ -451,14 +465,19 @@ impl Renderer {
             pano: rp("pano", &m_pano, "vs", Some("fs"), &[&l.pano], None, &h1, None),
             atmo: rp("atmo", &m_atmo, "vs", Some("fs"), &[&l.atmo], None, &h1, None),
             cloud: rp("clouds", &m_cloud, "vs", Some("fs"), &[&l.cloud, &l.cloud_sz], None, &h1, None),
-            conv: rp("conv", &m_conv, "vs", Some("fs"), &[&l.mip], None, &h1, None),
-            conv_cube: rp("conv cube", &m_convcube, "vs", Some("fs"), &[&l.conv_cube], None, &h1, None),
+            conv: compute(d, &m_conv, "main", &[&l.conv]),
+            conv_cube: compute(d, &m_convcube, "main", &[&l.conv_cube]),
             tile: rp("tile", &m_post, "vs", Some("tile"), &[&l.post], None, &[(v16, None, all)], None),
             tile_max: rp("tile max", &m_post, "vs", Some("tile_max"), &[&l.post], None, &[(v16, None, all)], None),
-            light: rp("light", &m_light, "vs", Some("fs"), &[&l.light], None, &h1, over),
+            light: rp("light", &m_light, "vs", Some("fs"), &[&l.light], None, &h1, land),
+            calm: rp("light", &m_calm, "vs", Some("fs"), &[&l.light], None, &h1, land),
+            sky: rp("sky", &m_calm, "vs", Some("fs_sky"), &[&l.sky], None, &h1, bare),
+            flame: compute(d, &shader(d, "flame", &[common, fire, wgsl!("flame.wgsl")]), "main", &[&l.flame]),
             fx: strip("fx", &m_fx, "fs", &l.fx, &[(HDR, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), all)], Some((DEPTH, false, CompareFunction::GreaterEqual))),
             soft: strip("smoke", &m_fx, "fs_soft", &l.fx, &[(HDR, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), all), (HDR, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), all)], None),
             lay: rp("smoke layer", &m_fx, "vs_lay", Some("fs_lay"), &[&l.fx], None, &[(HDR, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), all)], over),
+            glass: rp("glass", &m_post, "vs", Some("glass_"), &[&l.post], None, &[h1[0], (TextureFormat::R16Float, None, all)], None),
+            defocus: rp("out of focus", &m_post, "vs", Some("defocus"), &[&l.post], None, &h1, None),
             taa: rp("taa", &m_post, "vs", Some("taa"), &[&l.post], None, &[h1[0], (TextureFormat::Rg16Float, None, all)], None),
             down0: rp("down0", &m_post, "vs", Some("down0"), &[&l.post], None, &h1, None),
             down: rp("down", &m_post, "vs", Some("down"), &[&l.post], None, &h1, None),
@@ -470,8 +489,9 @@ impl Renderer {
             relight: compute(d, &m_gi, "relight", &[&l.gi, &l.rl_out]), probes: compute(d, &m_gi, "probes", &[&l.gi, &l.gi_out]),
             ao: compute(d, &m_screen, "ao", &[&l.screen, &l.screen_out]), ssr: compute(d, &m_screen, "ssr", &[&l.screen, &l.screen_out]), fog: compute(d, &m_screen, "fog", &[&l.screen, &l.screen_out]),
             expose: compute(d, &m_post, "expose", &[&l.expose]),
+            damp: compute(d, &shader(d, "damp", &[common, wgsl!("damp.wgsl")]), "main", &[&l.damp]),
             resolve: compute(d, &m_resolve, "main", &[&l.resolve, &l.rl_out]),
-            half: compute(d, &shader(d, "half", &[wgsl!("half.wgsl")]), "main", &[&l.half]), mist: compute(d, &shader(d, "mist", &[wgsl!("mist.wgsl")]), "main", &[&l.mist]),
+            half: compute(d, &shader(d, "half", &[common, wgsl!("half.wgsl")]), "main", &[&l.half]), mist: compute(d, &shader(d, "mist", &[common, wgsl!("mist.wgsl")]), "main", &[&l.mist]),
             fine: compute(d, &shader(d, "tiles", &[wgsl!("common.wgsl"), wgsl!("tiles.wgsl")]), "main", &[&l.fine]),
             shade: compute(d, &shader(d, "shade", &[wgsl!("common.wgsl"), wgsl!("shade.wgsl")]), "main", &[&l.shade]),
         };
@@ -512,6 +532,8 @@ impl Renderer {
         let lamp_b = buf("lamps", LAMPS * 32, st);
         let tile_b = buf("lamp tiles", TILES.0 * TILES.1 * 8, st);
         let fine_b = buf("lamps in reach", FINE.0 * FINE.1 * 8, st);
+        let flame_b = buf("flame", 14 * 16, st);
+        let g_flame = group(d, &l.flame, &[(0, R::B(&frame_b)), (14, R::T(&noise.v)), (15, R::S(&s_rep)), (23, R::B(&flame_b))]);
         let inst_b = buf("instances", 48_000 * 64, st);
         let dyn_b = [buf("dynamic", DYN * 64, st), buf("dynamic prev", DYN * 64, st)];
         let fx_b = buf("particles", (fx::MAX + 1500) * std::mem::size_of::<fx::Pt>(), st);
@@ -529,17 +551,17 @@ impl Renderer {
         let hc = [tex2(d, "ga", HC, HC, r8, false), tex2(d, "gh", HC, HC, r32, false), tex2(d, "oa", HC, HC, r8, false), tex2(d, "ot", HC, HC, r32, false), tex2(d, "ob", HC, HC, r32, false), tex2(d, "ox", HC, HC, r8, false)];
         let rad = [tex2(d, "rg", HC, HC, HDR, true), tex2(d, "ro", HC, HC, HDR, true)];
         let hc_depth = tex2(d, "hcz", HC, HC, DEPTH, false);
-        let pano = gpu::tex(d, "pano", PANO.0, PANO.1, 1, 9, TextureDimension::D2, TextureViewDimension::D2, HDR, sv);
-        let pano_mips = (0..8).map(|m| group(d, &l.mip, &[(0, R::T(&pano.mips[m])), (1, R::S(&s_rep))])).collect();
+        let pano = gpu::tex(d, "pano", PANO.0, PANO.1, 1, 9, TextureDimension::D2, TextureViewDimension::D2, HDR, sv | U::STORAGE_BINDING);
+        let pano_mips = (0..8).map(|m| group(d, &l.conv, &[(0, R::T(&pano.mips[m])), (1, R::S(&s_rep)), (2, R::T(&pano.mips[m + 1]))])).collect();
         let cube_n = q.cube.max(128); let cube_mips_n = CUBE_BLUR + (cube_n / 128).ilog2();
-        let cube = gpu::tex(d, "cube", cube_n, cube_n, 6, cube_mips_n, TextureDimension::D2, TextureViewDimension::Cube, HDR, sv);
+        let cube = gpu::tex(d, "cube", cube_n, cube_n, 6, cube_mips_n, TextureDimension::D2, TextureViewDimension::Cube, HDR, sv | U::STORAGE_BINDING);
         let face = |f: u32, m: u32| cube.t.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::D2), base_array_layer: f, array_layer_count: Some(1), base_mip_level: m, mip_level_count: Some(1), ..Default::default() });
         let cube_faces: Vec<Vec<_>> = (0..6).map(|f| (0..cube_mips_n).map(|m| face(f, m)).collect()).collect();
 let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::Cube), base_mip_level: m, mip_level_count: Some(1), ..Default::default() });
         let cube_mips = (0..6).map(|f| {
             let (w, u, v) = cube_axes(f);
             let b = d.create_buffer_init(&util::BufferInitDescriptor { label: None, contents: bytemuck::bytes_of(&Mat4::from_cols(u.extend(0.0), v.extend(0.0), Vec4::ZERO, w.extend(1.0))), usage: BufferUsages::UNIFORM });
-            (0..cube_mips_n - 1).map(|m| group(d, &l.conv_cube, &[(0, R::T(&cube_level(m))), (1, R::S(&s_lin)), (2, R::B(&b))])).collect()
+            (0..cube_mips_n - 1).map(|m| group(d, &l.conv_cube, &[(0, R::T(&cube_level(m))), (1, R::S(&s_lin)), (2, R::B(&b)), (3, R::T(&cube_faces[f][m as usize + 1]))])).collect()
         }).collect();
         let cube_depth = tex2(d, "cubez", cube_n, cube_n, DEPTH, false);
 
@@ -594,11 +616,11 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
                 queue.submit([e.finish()]);
             }
         }
-        let bs = Borrowed { d, l: &l, frame_b: &frame_b, look_b: &look_b, lamp_b: &lamp_b, tile_b: &tile_b, fine_b: &fine_b, fx_b: &fx_b, expo_b: &expo_b, shadow: &shadow, hill: &hill, sh: &sh, pano: &pano, noise: &noise, puff: &puff, sky: &sky, cloud: &cloud, cube: &cube, s_lin: &s_lin, s_rep: &s_rep, s_cmp: &s_cmp };
-        let t = targets(&bs, size, q.scale, None);
+        let bs = Borrowed { d, l: &l, frame_b: &frame_b, look_b: &look_b, lamp_b: &lamp_b, tile_b: &tile_b, fine_b: &fine_b, flame_b: &flame_b, fx_b: &fx_b, expo_b: &expo_b, shadow: &shadow, hill: &hill, sh: &sh, pano: &pano, noise: &noise, puff: &puff, sky: &sky, cloud: &cloud, cube: &cube, s_lin: &s_lin, s_rep: &s_rep, s_cmp: &s_cmp };
+        let t = targets(&bs, size, q.scale, false, None);
         let nm = meshes.len();
         Renderer {
-            q, out: size, hdr_out: false, debug: 0, fine_mirror: false, keep: false, sheet: None, gathered: 0, gist: vec![], art: tex2(d, "lettering", 1, 1, TextureFormat::Rgba8Unorm, false), ask: None, told: Default::default(), t, meshes, by_name, vb, ib, blocks: HashMap::new(), g_scene, g_inst, g_dyn, g_cube, g_pane, pop: 0.0, g_gi, g_gi_out, g_rl, g_rl_out, g_pano, g_atmo, g_cloud, g_cloud_sz, sky, cloud, cloud_layers, cloud_b, deck: Deck::default(), mood: Vec4::ZERO, g_decal, pano_mips, shadow_layers, cube_faces, cube_mips, l, p, frame_b, look_b, lamp_b, tile_b, fine_b, inst_b, dyn_b, fx_b, mark_b, expo_b, pass_b, ipass_b,
+            ahead: HashMap::new(), moved: false, q, out: size, hdr_out: false, debug: 0, fine_mirror: false, keep: false, sheet: None, gathered: 0, gist: vec![], art: tex2(d, "lettering", 1, 1, TextureFormat::Rgba8Unorm, false), ask: None, told: Default::default(), t, meshes, by_name, vb, ib, blocks: HashMap::new(), g_scene, g_inst, g_dyn, g_cube, g_pane, pop: 0.0, g_gi, g_gi_out, g_rl, g_rl_out, g_pano, g_atmo, g_cloud, g_cloud_sz, sky, cloud, cloud_layers, cloud_b, deck: Deck::default(), mood: Vec4::ZERO, g_decal, pano_mips, shadow_layers, cube_faces, cube_mips, l, p, frame_b, look_b, lamp_b, tile_b, fine_b, flame_b, g_flame, inst_b, dyn_b, fx_b, mark_b, expo_b, pass_b, ipass_b,
             pano, shadow, hill, hill_at: (Mat4::IDENTITY, Vec3::ZERO), noise, puff, sh, hc, hc_depth, cube, cube_depth, s_lin, s_rep, s_cmp, frame: 0, crew: HashMap::new(), prev_vp: Mat4::IDENTITY, prev_origin: Vec3::ZERO, prev_fire: (Vec3::ZERO, Vec3::ZERO, false), prev_gi: Vec4::splat(1e6), cube_at: [Vec3::ZERO; 6], far_shadow: [(Mat4::IDENTITY, Vec3::ZERO); 2], cache_at: (Vec3::ZERO, 0.0), prev_pose: HashMap::new(), buckets: vec![vec![vec![]; nm]; PASSES], format, stats: Stats::default(),
         }
     }
@@ -607,9 +629,9 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         if size == self.out && scale == self.q.scale { return; }
         self.out = size;
         self.q.scale = scale;
-        let bs = Borrowed { d, l: &self.l, frame_b: &self.frame_b, look_b: &self.look_b, lamp_b: &self.lamp_b, tile_b: &self.tile_b, fine_b: &self.fine_b, fx_b: &self.fx_b, expo_b: &self.expo_b, shadow: &self.shadow, hill: &self.hill, sh: &self.sh, pano: &self.pano, noise: &self.noise, puff: &self.puff, sky: &self.sky, cloud: &self.cloud, cube: &self.cube, s_lin: &self.s_lin, s_rep: &self.s_rep, s_cmp: &self.s_cmp };
+        let bs = Borrowed { d, l: &self.l, frame_b: &self.frame_b, look_b: &self.look_b, lamp_b: &self.lamp_b, tile_b: &self.tile_b, fine_b: &self.fine_b, flame_b: &self.flame_b, fx_b: &self.fx_b, expo_b: &self.expo_b, shadow: &self.shadow, hill: &self.hill, sh: &self.sh, pano: &self.pano, noise: &self.noise, puff: &self.puff, sky: &self.sky, cloud: &self.cloud, cube: &self.cube, s_lin: &self.s_lin, s_rep: &self.s_rep, s_cmp: &self.s_cmp };
         // A new resolution must not show: the picture gathered so far lives on, or every change would flash raw for a moment.
-        let par = (self.frame & 1) as usize; let t = targets(&bs, size, scale, (self.frame > 0).then_some((&self.t, par))); self.t = t;
+        let par = (self.frame & 1) as usize; let t = targets(&bs, size, scale, self.fine_mirror, (self.frame > 0).then_some((&self.t, par))); self.t = t;
     }
     /// Forget temporal history after a camera cut.
     pub fn cut(&mut self) { self.frame = 0; self.prev_gi = Vec4::splat(1e6); self.prev_pose.clear(); self.crew.clear(); }
@@ -647,12 +669,19 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         BlockG { vb: geo(&b.mesh), cards: geo(&b.cards), origin: b.origin, centre: b.centre, radius, props, lights: b.lights.clone(), chunk, far }
     }
 
+    /// Send part of a world that is not on screen yet to the chip; `drop_ahead` forgets all of it.
+    pub fn send_ahead(&mut self, d: &Device, b: &Block, k: Key) { let bg = self.upload(d, b, k); self.ahead.insert(k, bg); }
+    pub fn drop_ahead(&mut self) { self.ahead.clear(); }
+    /// The stage has been given the world that was sent ahead.
+    pub fn arrive(&mut self) { self.moved = true; }
+
     /// Render one frame of `g` as staged by `st` into `target`.
     pub fn render(&mut self, d: &Device, queue: &Queue, target: &TextureView, g: &Game, st: &mut Stage, spec: &CarSpec, dt: f32) {
         for k in std::mem::take(&mut st.world.removed) { self.blocks.remove(&k); }
         for k in std::mem::take(&mut st.world.added) {
-            if let Some(b) = st.world.block(k) { let bg = self.upload(d, b, k); self.blocks.insert(k, bg); }
+            if let Some(b) = st.world.block(k) { let sent = if self.moved { self.ahead.remove(&k) } else { None }; let bg = sent.unwrap_or_else(|| self.upload(d, b, k)); self.blocks.insert(k, bg); }
         }
+        if std::mem::take(&mut self.moved) { self.ahead.clear(); }
         // In a photo nothing moves, whatever the clock says.
         let still = st.photo.is_some();
         let dtm = if still { 0.0 } else { dt };
@@ -698,12 +727,13 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let carr = cp - origin;
         let snap = 1.0;
         let sc = |v: Vec3| (v / snap).round() * snap;
-        let shadows = [ortho(sc(carr + flat * 2.0), 11.0, 40.0, sr), ortho(sc(carr + flat * 24.0), 40.0, 110.0, sr), ortho(sc(carr + flat * 85.0), 135.0, 330.0, sr)];
+        let shadows = [ortho(sc(carr + flat * 2.0), 11.0, 40.0, sr), ortho(sc(carr + flat * 24.0), 40.0, 110.0, sr), ortho(sc(carr + flat * 85.0), 142.0, 330.0, sr)];
         let mut shadows = shadows;
-        let (new_far, new_cache) = (self.frame < 2 || self.frame & 3 == 0, self.frame < 2 || par == 0);
-        // The middle map takes the odd frames, the far one every fourth; both stay put in between.
+        let (new_far, new_cache) = (self.frame < 2 || self.frame & 7 == 0, self.frame < 2 || par == 0);
+        // The middle map takes the odd frames, the far one every eighth; both stay put in between.
         let draw_sh = [true, self.frame < 2 || par == 1, new_far];
         for i in 1..3 { let h = &mut self.far_shadow[i - 1]; if draw_sh[i] { *h = (shadows[i], origin); } else { shadows[i] = h.0 * Mat4::from_translation(origin - h.1); } }
+        let lag = shadows[2].transform_point3(carr + flat * 85.0);
         let new_hill = self.frame < 2 || self.frame & 3 == 1;
         if new_hill { self.hill_at = (ortho(sc(carr + flat * 150.0), 330.0, 1500.0, HILL_SIZE as f32), origin); }
         let hill = self.hill_at.0 * Mat4::from_translation(origin - self.hill_at.1);
@@ -770,12 +800,13 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let mood = vec4(look.cover, look.cirrus, look.sun.y * 4.0, look.sun.z);
         let turned = still && !mood.abs_diff_eq(self.mood, 0.012);
         if turned || !still { self.mood = mood; }
-        let fresh = turned || !self.deck.live || (drift - self.deck.at[(self.deck.a + 1) % 3]).truncate().truncate().length() > 1.5;
-        if fresh { self.deck = Deck { step: 0, a: 0, at: [drift; 3], live: true }; } else { self.deck.step += 1; if self.deck.step >= CLOUD_FRAMES { self.deck.step = 0; self.deck.a = (self.deck.a + 1) % 3; } }
-        let (sa, sb, sc) = (self.deck.a, (self.deck.a + 1) % 3, (self.deck.a + 2) % 3);
+        let fresh = !self.deck.live || hall.is_none() && (turned || (drift - self.deck.at[(self.deck.a + 1) % 3]).truncate().truncate().length() > 1.5);
+        if fresh { self.deck = Deck { step: 0, a: 0, at: [drift; 3], live: true, first: true }; } else if hall.is_none() { self.deck.step += 1; if self.deck.step >= CLOUD_FRAMES { self.deck.step = 0; if !std::mem::take(&mut self.deck.first) { self.deck.a = (self.deck.a + 1) % 3; } } } // nobody sees the sky from the garage
+        // A new sky begins as one picture; the second is painted behind it and only then do they start to take turns.
+        let (sa, sb, sc) = if self.deck.first { (0, 0, 1) } else { (self.deck.a, (self.deck.a + 1) % 3, (self.deck.a + 2) % 3) };
         if self.deck.step == 0 { self.deck.at[sc] = drift; queue.write_buffer(&self.cloud_b, 0, bytemuck::cast_slice(&[vec4(self.q.sky as f32, (self.q.sky / 3) as f32, (self.frame % 64) as f32, look.gold), drift, cloudp, look.cloud_dir.extend(0.0)])); }
         let moved = |i: usize, w: f32| { let m = drift - self.deck.at[i]; vec4(m.x, m.y, i as f32, w) };
-        let (sky_a, sky_b) = (moved(sa, (self.deck.step as f32 + 0.5) / CLOUD_FRAMES as f32), moved(sb, 0.0));
+        let (sky_a, sky_b) = (moved(sa, (self.deck.step as f32 + 0.5) / CLOUD_FRAMES as f32), moved(sb, lag.x));
         let fu = FrameU {
             vp, vp_nj, inv_vp: vp.inverse(), prev_vp: prev, shadow: shadows, cam: eye.extend(st.time), light: ld.extend(0.11), light_col: look.light_col.extend(look.is_sun), sun: look.sun.extend(look.disc),
             zenith: look.zen.extend(look.stars), mid: look.mid.extend(look.cover), horizon: look.hor.extend(look.beam), glow: look.glow.extend(look.gold), cloud_lit: look.lit.extend(look.flash), cloud_dark: look.dark.extend(NEAR),
@@ -793,6 +824,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
             // Sample textures as sharply as the output deserves, not the smaller picture it is rebuilt from.
             fine: vec4((w as f32 / self.out.0 as f32).powf(1.15), look.pools, look.bolt.0, look.bolt.1),
             fire: std::array::from_fn(|i| fire.pipes[i] - if i % 2 == 0 { origin.extend(0.0) } else { Vec4::ZERO }), fire_a: fire.bend, fire_b: fire.look, fire_s, fire_v, fire_r,
+            small: vec4(self.t.k, 1.0 / self.t.k, if self.t.k == 2.0 { -0.5 } else { 0.0 }, lag.y),
         };
         queue.write_buffer(&self.frame_b, 0, bytemuck::bytes_of(&fu));
         if !ld_data.is_empty() { queue.write_buffer(&self.lamp_b, 0, bytemuck::cast_slice(&ld_data)); }
@@ -835,7 +867,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         for p in &mut self.buckets { for b in p { b.clear(); } }
         let planes = { let m = vp_nj.transpose(); [m.w_axis + m.x_axis, m.w_axis - m.x_axis, m.w_axis + m.y_axis, m.w_axis - m.y_axis].map(|p| p / p.truncate().length()) };
         let vis = |p: Vec3, r: f32| planes.iter().all(|q| q.truncate().dot(p) + q.w > -r);
-        let in_sh = |i: usize, p: Vec3, r: f32| { let half = [11.0, 40.0, 135.0][i]; let q = shadows[i].transform_point3(p); let e = 1.0 + r / half; q.x.abs() < e && q.y.abs() < e && q.z > -0.1 };
+        let in_sh = |i: usize, p: Vec3, r: f32| { let half = [11.0, 40.0, 142.0][i]; let q = shadows[i].transform_point3(p); let e = 1.0 + r / half; q.x.abs() < e && q.y.abs() < e && q.z > -0.1 }; // whatever stands nearer the sun than the map reaches is pressed flat onto its front and still casts its shade
         let mut insts: Vec<Inst> = Vec::with_capacity(16_000);
         let mut blocks: [Vec<(Key, u32)>; PASSES] = Default::default();
         let mut cards: Vec<(Key, u32)> = vec![];
@@ -1086,6 +1118,11 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         dynv.truncate(256);
 
         // --- flatten buckets ---
+        // Trees nearest the sun go into the shadow maps first: what they already cover is then turned away before its leaves are looked up.
+        for i in (0..3).filter(|i| draw_sh[*i]) {
+            let near = |q: &Inst| q.r[0].w * ld.x + q.r[1].w * ld.y + q.r[2].w * ld.z;
+            for (m, b) in self.buckets[S0 + i].iter_mut().enumerate() { if b.len() > 1 && self.meshes[m].leaf { b.sort_by(|a, b| near(b).total_cmp(&near(a))); } }
+        }
         let mut draws: [Vec<(u16, u32, u32)>; PASSES] = Default::default();
         for (p, meshes) in self.buckets.iter().enumerate() {
             for (m, b) in meshes.iter().enumerate() {
@@ -1139,17 +1176,19 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         if self.frame % 4 == 0 { let mut r = pass(&mut e, "atmo", &[(&self.sky.v, Some([0.0; 4]))], None); r.set_pipeline(&self.p.atmo); r.set_bind_group(0, &self.g_atmo, &[]); r.draw(0..3, 0..1); }
         {
             // The next cloud picture grows a slice at a time where nobody sees it. A fresh sky is painted whole.
-            for i in if fresh { 0..3 } else { sc..sc + 1 } {
-                let mut r = pass(&mut e, "clouds", &[(&self.cloud_layers[i], fresh.then_some([0.0; 4]))], None);
+            let jobs: &[(usize, bool)] = if fresh { &[(0, true), (1, false)] } else if hall.is_none() { &[(sc, false)] } else { &[] };
+            for &(i, whole) in jobs {
+                let mut r = pass(&mut e, "clouds", &[(&self.cloud_layers[i], whole.then_some([0.0; 4]))], None);
                 r.set_pipeline(&self.p.cloud); r.set_bind_group(0, &self.g_cloud, &[]); r.set_bind_group(1, &self.g_cloud_sz, &[]);
-                if !fresh { let k = self.deck.step; let (a, b) = (self.q.sky * k / CLOUD_FRAMES, self.q.sky * (k + 1) / CLOUD_FRAMES); r.set_scissor_rect(a, 0, b - a, self.q.sky / 3); }
+                if !whole { let k = self.deck.step; let (a, b) = (self.q.sky * k / CLOUD_FRAMES, self.q.sky * (k + 1) / CLOUD_FRAMES); r.set_scissor_rect(a, 0, b - a, self.q.sky / 3); }
                 r.draw(0..3, 0..1);
             }
         }
         // The distant environment turns slowly enough to be redrawn every fourth frame, never together with the far shadows.
         let new_pano = self.frame < 2 || self.frame & 3 == 2;
         if new_pano { let mut r = pass(&mut e, "pano", &[(&self.pano.mips[0], Some([0.0; 4]))], None); r.set_pipeline(&self.p.pano); r.set_bind_group(0, &self.g_pano, &[]); r.draw(0..3, 0..1); }
-        for m in 1..if new_pano { 9 } else { 1 } { let mut r = pass(&mut e, "pano mip", &[(&self.pano.mips[m], Some([0.0; 4]))], None); r.set_pipeline(&self.p.conv); r.set_bind_group(0, &self.pano_mips[m - 1], &[]); r.draw(0..3, 0..1); }
+// Many small steps in one go: a pass of its own for each would spend more time starting and stopping than working.
+        if new_pano { let mut c = compute_pass(&mut e, "pano mip"); c.set_pipeline(&self.p.conv); for (m, g) in self.pano_mips.iter().enumerate() { c.set_bind_group(0, g, &[]); c.dispatch_workgroups((PANO.0 >> (m + 1)).div_ceil(8), (PANO.1 >> (m + 1)).div_ceil(8), 1); } }
         for i in (0..3).filter(|i| draw_sh[*i]) {
             let mut r = pass(&mut e, ["shadow near", "shadow mid", "shadow far"][i], &[], Some((&self.shadow_layers[i], Some(0.0), true)));
             r.set_pipeline(&self.p.shadow); r.set_bind_group(0, &self.g_scene, &[]);
@@ -1175,7 +1214,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         stats.steps[1] = stats.tris;
         if self.q.cube > 0 {
             { let mut r = pass(&mut e, "cube", &[(&self.cube_faces[face][0], Some([0.0; 4]))], Some((&self.cube_depth.v, Some(0.0), true))); r.set_bind_group(0, &self.g_scene, &[]); r.set_bind_group(1, &self.g_inst[CB], &[]); r.set_bind_group(2, &self.g_cube[par], &[]); r.set_pipeline(&self.p.cube_sky); r.draw(0..3, 0..1); r.set_pipeline(&self.p.cube); geo(&mut r, CB, CB, false, &mut stats); }
-            for m in 1..self.cube_faces[face].len() { let mut r = pass(&mut e, "cube mip", &[(&self.cube_faces[face][m], Some([0.0; 4]))], None); r.set_pipeline(&self.p.conv_cube); r.set_bind_group(0, &self.cube_mips[face][m - 1], &[]); r.draw(0..3, 0..1); }
+            { let mut c = compute_pass(&mut e, "cube mip"); c.set_pipeline(&self.p.conv_cube); for (m, g) in self.cube_mips[face].iter().enumerate() { let n = (self.cube.t.width() >> (m + 1)).div_ceil(8); c.set_bind_group(0, g, &[]); c.dispatch_workgroups(n, n, 1); } }
         }
         stats.steps[2] = stats.tris;
         let t = &self.t;
@@ -1195,20 +1234,22 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
             if nmk > 0 { r.set_pipeline(&self.p.decal); r.set_bind_group(0, &self.g_decal, &[]); r.set_vertex_buffer(0, self.mark_b.slice(..)); r.draw(0..nmk, 0..1); }
         }
         {
-            let (x, y) = (w.div_ceil(2).div_ceil(8), h.div_ceil(2).div_ceil(8));
+            let (x, y) = (t.hw.div_ceil(8), t.hh.div_ceil(8));
             // Run as one batch the chip can overlap these; only the stopwatch needs them apart.
-            let jobs: [(&str, &ComputePipeline, &BindGroup, Option<&BindGroup>, (u32, u32)); 8] = [
+            let jobs: [(&str, &ComputePipeline, &BindGroup, Option<&BindGroup>, (u32, u32)); 9] = [
                 ("half depth", &self.p.half, &gs.half, None, (x, y)), ("lamp tiles", &self.p.fine, &gs.fine, None, (FINE.0 as u32 / 8, FINE.1 as u32 / 8)), ("shadow edges", &self.p.shade, &gs.shade, None, (x, y)),
-                ("ao", &self.p.ao, &gs.screen, Some(&gs.out[0]), (x, y)), ("ssr", &self.p.ssr, &gs.screen, Some(&gs.out[1]), (x, y)), ("fog", &self.p.fog, &gs.screen, Some(&gs.out[2]), (x, y)), ("fog", &self.p.mist, &gs.mist, None, (x, y)),
-                ("resolve", &self.p.resolve, carry.as_ref().unwrap_or(&gs.resolve), Some(&gs.resolve_out), (x, y))];
+                ("ao", &self.p.ao, &gs.screen, Some(&gs.out[0]), (x, y)), ("ssr", &self.p.ssr, &gs.screen, Some(&gs.out[1]), (x, y)), ("fog", &self.p.fog, &gs.screen, Some(&gs.out[2]), (t.hw.div_ceil(2).div_ceil(8), t.hh.div_ceil(2).div_ceil(8))), ("fog", &self.p.mist, &gs.mist, None, (x, y)),
+                ("resolve", &self.p.resolve, carry.as_ref().unwrap_or(&gs.resolve), Some(&gs.resolve_out), (x, y)), ("damp road", &self.p.damp, &gs.damp, None, (x, y))];
             let run = |c: &mut ComputePass, j: &(&str, &ComputePipeline, &BindGroup, Option<&BindGroup>, (u32, u32))| { c.set_pipeline(j.1); c.set_bind_group(0, j.2, &[]); if let Some(o) = j.3 { c.set_bind_group(1, o, &[]); } c.dispatch_workgroups(j.4.0, j.4.1, 1); };
+            if fire.on { let mut c = compute_pass(&mut e, "flame"); c.set_pipeline(&self.p.flame); c.set_bind_group(0, &self.g_flame, &[]); c.dispatch_workgroups(1, 1, 1); }
             if prof_on() { for j in &jobs { run(&mut compute_pass(&mut e, j.0), j); } } else { let mut c = compute_pass(&mut e, "screen"); for j in &jobs { run(&mut c, j); } }
         }
         // One pass for everything that builds the picture: on a phone or a Mac it never leaves the chip's fast tile memory in between.
         { let mut r = pass(&mut e, "smoke", &[(&t.soft[0].v, Some([0.0; 4])), (&t.soft[1].v, Some([0.0; 4]))], None); if veil.is_some() { r.set_pipeline(&self.p.soft); r.set_bind_group(0, &gs.soft, &[]); r.draw(0..4, 0..nsoft); } }
         {
             let mut r = pass(&mut e, "light", &[(&t.hdr.v, Some([0.0; 4]))], Some((&t.depth.v, None, false)));
-            r.set_pipeline(&self.p.light); r.set_bind_group(0, &gs.light, &[]); r.draw(0..3, 0..1);
+            r.set_pipeline(if fire.on { &self.p.light } else { &self.p.calm }); r.set_bind_group(0, &gs.light, &[]); r.draw(0..3, 0..1);
+            r.set_pipeline(&self.p.sky); r.set_bind_group(0, &gs.sky, &[]); r.draw(0..3, 0..1);
             r.set_pipeline(&self.p.pane); r.set_bind_group(0, &self.g_scene, &[]); r.set_bind_group(1, &self.g_dyn[MAIN], &[]); r.set_bind_group(2, &self.g_pane, &[]); r.set_vertex_buffer(0, self.vb.slice(..)); r.set_index_buffer(self.ib.slice(..), IndexFormat::Uint32);
             for (x, q) in dynv.iter().enumerate().filter(|(_, q)| q.glass) { let m = self.meshes[q.mesh as usize]; r.draw_indexed(m.first..m.first + m.count, m.base, x as u32..x as u32 + 1); stats.draws += 1; }
             r.set_bind_group(0, &gs.fx, &[]);
@@ -1216,8 +1257,10 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
             if nfx > nsoft { r.set_pipeline(&self.p.fx); r.draw(0..4, nsoft..nfx); }
         }
         { let mut r = pass(&mut e, "taa", &[(&t.hist[par].v, Some([0.0; 4])), (&t.lens.v, Some([0.0; 4]))], None); r.set_pipeline(&self.p.taa); r.set_bind_group(0, &gs.taa, &[]); r.draw(0..3, 0..1); }
+        if !self.fine_mirror && (st.lens > 0.02 || look.rain > 0.02) { let mut r = pass(&mut e, "glass", &[(&t.glass[0].v, Some([0.0; 4])), (&t.glass[1].v, Some([0.0; 4]))], None); r.set_pipeline(&self.p.glass); r.set_bind_group(0, &gs.defocus, &[]); r.draw(0..3, 0..1); }
         let mut quad = |n: &str, v: &TextureView, p: &RenderPipeline, g: &BindGroup, clear: bool| { let mut r = pass(&mut e, n, &[(v, clear.then_some([0.0; 4]))], None); r.set_pipeline(p); r.set_bind_group(0, g, &[]); r.draw(0..3, 0..1); };
         quad("blur tiles", &t.tiles[0].v, &self.p.tile, &gs.tile, true); quad("blur tiles", &t.tiles[1].v, &self.p.tile_max, &gs.tile_max, true);
+        if st.focus > 0.02 && !(self.fine_mirror && self.keep) { quad("out of focus", &t.blur.v, &self.p.defocus, &gs.defocus, true); }
         for i in 0..BLOOM { quad("bloom", &t.bloom[i].v, if i == 0 { &self.p.down0 } else { &self.p.down }, &gs.down[i], true); }
         for i in 0..3 { quad("flare", &t.flare[i & 1].v, &self.p.flare[i], &gs.flare[i], true); }
         for i in (0..BLOOM - 1).rev() { quad("bloom", &t.bloom[i].v, &self.p.up, &gs.up[i], false); }
@@ -1433,16 +1476,27 @@ fn parse_one(b: &[u8]) -> (Vec<MeshRef>, HashMap<String, u16>, &[u8], Vec<u32>) 
 
 /// A sixteen-bit float.
 fn half(b: u16) -> f32 { let (e, m) = ((b >> 10 & 31) as i32, (b & 1023) as f32); if e == 31 { 65504.0 } else if e == 0 { m * 2f32.powi(-24) } else { (1.0 + m / 1024.0) * 2f32.powi(e - 15) } }
-struct Borrowed<'a> { d: &'a Device, l: &'a Layouts, frame_b: &'a Buffer, look_b: &'a Buffer, lamp_b: &'a Buffer, tile_b: &'a Buffer, fine_b: &'a Buffer, fx_b: &'a Buffer, expo_b: &'a Buffer, shadow: &'a Tex, hill: &'a Tex, sh: &'a [[Tex; 3]; 2], pano: &'a Tex, noise: &'a Tex, puff: &'a Tex, sky: &'a Tex, cloud: &'a Tex, cube: &'a Tex, s_lin: &'a Sampler, s_rep: &'a Sampler, s_cmp: &'a Sampler }
-fn targets(b: &Borrowed, size: (u32, u32), scale: f32, old: Option<(&Targets, usize)>) -> Targets {
+struct Borrowed<'a> { d: &'a Device, l: &'a Layouts, frame_b: &'a Buffer, look_b: &'a Buffer, lamp_b: &'a Buffer, tile_b: &'a Buffer, fine_b: &'a Buffer, flame_b: &'a Buffer, fx_b: &'a Buffer, expo_b: &'a Buffer, shadow: &'a Tex, hill: &'a Tex, sh: &'a [[Tex; 3]; 2], pano: &'a Tex, noise: &'a Tex, puff: &'a Tex, sky: &'a Tex, cloud: &'a Tex, cube: &'a Tex, s_lin: &'a Sampler, s_rep: &'a Sampler, s_cmp: &'a Sampler }
+/// Occlusion, reflections, fog and smoke are soft: past a certain size, drawing them larger costs a great deal and shows nothing new.
+/// Every second pixel up to 2.6 million of them, then every third, so that they stay near half a million. `fine`: for photos, always every second one.
+fn small_step(w: u32, h: u32, fine: bool) -> f32 {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(k) = std::env::var("SMALL").ok().and_then(|x| x.parse().ok()) { return k; }
+    let n = w as f32 * h as f32 / 1e6;
+    if fine || n < 2.6 { 2.0 } else if n < 3.5 { 2.5 } else { 3.0 }
+}
+fn targets(b: &Borrowed, size: (u32, u32), scale: f32, fine: bool, old: Option<(&Targets, usize)>) -> Targets {
     let d = b.d;
     let (w, h) = (((size.0 as f32 * scale) as u32).max(64), ((size.1 as f32 * scale) as u32).max(64));
-    let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
+    let k = small_step(w, h, fine);
+    let (hw, hh) = ((w as f32 / k).ceil() as u32, (h as f32 / k).ceil() as u32);
     let t = |l: &str, w, h, f, s| tex2(d, l, w, h, f, s);
     let (ga, gn, gm, gv, depth) = (t("albedo", w, h, TextureFormat::Rgba8Unorm, false), t("normal", w, h, TextureFormat::Rgb10a2Unorm, false), t("material", w, h, TextureFormat::Rgba8Unorm, false), t("velocity", w, h, TextureFormat::Rg16Float, false), t("depth", w, h, DEPTH, false));
     let half = |l: &str| t(l, hw, hh, HDR, true);
-    let (ao0, ssr0, fog0, fog, ao, ssr) = (half("ao raw"), half("ssr raw"), half("fog raw"), half("fog"), [half("ao"), half("ao")], [half("ssr"), half("ssr")]);
+    let (ao0, ssr0, fog0, fog, ao, ssr) = (half("ao raw"), half("ssr raw"), t("fog raw", hw.div_ceil(2), hh.div_ceil(2), HDR, true), half("fog"), [half("ao"), half("ao")], [half("ssr"), half("ssr")]);
     let hz = t("half depth", hw, hh, TextureFormat::R32Float, true);
+    let hn = half("half directions");
+    let damp = half("damp reflections");
     // History, bloom and the final image live at output size, whatever the scene is rendered at.
     let (ow, oh) = size;
     let tiles = [0, 1].map(|_| t("blur tiles", ow.div_ceil(16), oh.div_ceil(16), TextureFormat::Rg16Float, false));
@@ -1452,28 +1506,34 @@ fn targets(b: &Borrowed, size: (u32, u32), scale: f32, old: Option<(&Targets, us
     let hist = match kept { Some(o) => o.0.hist.clone(), None => [t("hist0", ow, oh, HDR, false), t("hist1", ow, oh, HDR, false)] };
     let lens = t("speed and distance", ow, oh, TextureFormat::Rg16Float, false);
     let bloom: Vec<Tex> = (0..BLOOM).map(|i| t("bloom", (ow >> (i + 1)).max(2), (oh >> (i + 1)).max(2), HDR, false)).collect();
-    let edges = d.create_buffer(&BufferDescriptor { label: Some("shadow edges"), size: (w.div_ceil(16) as u64 * 2 + 2) * (h.div_ceil(16) as u64 * 2 + 2) * 4, usage: BufferUsages::STORAGE, mapped_at_creation: false });
+    let edges = d.create_buffer(&BufferDescriptor { label: Some("shadow edges"), size: (hw as u64 / 4 + 2) * (hh as u64 / 4 + 2) * 4, usage: BufferUsages::STORAGE, mapped_at_creation: false });
     let l = b.l;
     let flare: [Tex; 2] = std::array::from_fn(|_| t("flare", (ow / 4).max(2), (oh / 4).max(2), HDR, false));
-    let post5 = |a: &TextureView, bb: &TextureView, c: &TextureView, e: &TextureView, f: &TextureView| group(d, &l.post, &[(0, R::B(b.frame_b)), (1, R::T(a)), (2, R::T(bb)), (3, R::T(c)), (4, R::T(&depth.v)), (5, R::S(b.s_lin)), (7, R::B(b.expo_b)), (8, R::B(b.look_b)), (9, R::T(e)), (10, R::T(f))]);
+    let glass = [t("water on the glass", (ow / 2).max(2), (oh / 2).max(2), HDR, false), t("falling rain", (ow / 2).max(2), (oh / 2).max(2), TextureFormat::R16Float, false)];
+    let blur = t("out of focus", (ow / 2).max(2), (oh / 2).max(2), HDR, false);
+    let post8 = |a: &TextureView, bb: &TextureView, c: &TextureView, e: &TextureView, f: &TextureView, g: &TextureView, x: &TextureView, y: &TextureView| group(d, &l.post, &[(0, R::B(b.frame_b)), (1, R::T(a)), (2, R::T(bb)), (3, R::T(c)), (4, R::T(&depth.v)), (5, R::S(b.s_lin)), (7, R::B(b.expo_b)), (8, R::B(b.look_b)), (9, R::T(e)), (10, R::T(f)), (11, R::T(g)), (12, R::T(x)), (13, R::T(y))]);
+    let post6 = |a: &TextureView, bb: &TextureView, c: &TextureView, e: &TextureView, f: &TextureView, g: &TextureView| post8(a, bb, c, e, f, g, a, a);
+    let post5 = |a: &TextureView, bb: &TextureView, c: &TextureView, e: &TextureView, f: &TextureView| post6(a, bb, c, e, f, a);
     let post4 = |a: &TextureView, bb: &TextureView, c: &TextureView, e: &TextureView| post5(a, bb, c, e, a);
     let post = |a: &TextureView, bb: &TextureView, c: &TextureView| post4(a, bb, c, &gm.v);
-    let wipe = |a: &TextureView, s: &TextureView| group(d, &l.resolve, &[(0, R::B(b.frame_b)), (1, R::T(&depth.v)), (2, R::T(&gn.v)), (3, R::T(&gm.v)), (4, R::T(&gv.v)), (5, R::T(&ao0.v)), (6, R::T(&ssr0.v)), (7, R::T(a)), (8, R::T(s)), (9, R::S(b.s_lin)), (10, R::T(&hz.v))]);
+    let wipe = |a: &TextureView, s: &TextureView| group(d, &l.resolve, &[(0, R::B(b.frame_b)), (1, R::T(&depth.v)), (3, R::T(&gm.v)), (4, R::T(&gv.v)), (5, R::T(&ao0.v)), (6, R::T(&ssr0.v)), (7, R::T(a)), (8, R::T(s)), (9, R::S(b.s_lin)), (10, R::T(&hz.v)), (11, R::T(&hn.v))]);
     // Older occlusion and reflections are read by position, not by pixel, so those of another size do for the first frame.
     let carry = kept.map(|(t, par)| wipe(&t.past[0][1 - par].v, &t.past[1][1 - par].v));
     let groups = [0usize, 1].map(|p| {
         let sh = &b.sh[p];
         let prev = &hist[1 - p].v;
-        let screen = group(d, &l.screen, &[(0, R::B(b.frame_b)), (1, R::T(&depth.v)), (2, R::T(&gn.v)), (3, R::T(&gm.v)), (4, R::T(prev)), (5, R::S(b.s_lin)), (6, R::T(&b.shadow.v)), (7, R::S(b.s_cmp)), (8, R::T(&sh[0].v)), (9, R::T(&sh[1].v)), (10, R::T(&sh[2].v)), (11, R::S(b.s_rep)), (12, R::T(&b.noise.v)), (13, R::B(b.lamp_b)), (14, R::T(&b.pano.v)), (15, R::B(b.tile_b)), (16, R::T(&b.cube.v)), (17, R::T(&hz.v)), (18, R::T(&b.hill.v))]);
+        let screen = group(d, &l.screen, &[(0, R::B(b.frame_b)), (1, R::T(&depth.v)), (2, R::T(&gn.v)), (3, R::T(&gm.v)), (4, R::T(prev)), (5, R::S(b.s_lin)), (6, R::T(&b.shadow.v)), (7, R::S(b.s_cmp)), (8, R::T(&sh[0].v)), (9, R::T(&sh[1].v)), (10, R::T(&sh[2].v)), (11, R::S(b.s_rep)), (12, R::T(&b.noise.v)), (13, R::B(b.lamp_b)), (14, R::T(&b.pano.v)), (15, R::B(b.tile_b)), (16, R::T(&b.cube.v)), (17, R::T(&hz.v)), (18, R::T(&b.hill.v)), (19, R::T(&hn.v))]);
         let fx = |a: &TextureView, z: &TextureView| group(d, &l.fx, &[(0, R::B(b.frame_b)), (1, R::B(b.fx_b)), (2, R::T(&b.noise.v)), (3, R::S(b.s_rep)), (4, R::T(&depth.v)), (5, R::T(&b.shadow.v)), (6, R::S(b.s_cmp)), (7, R::T(&sh[0].v)), (8, R::T(&sh[1].v)), (9, R::T(&sh[2].v)), (10, R::B(b.lamp_b)), (11, R::T(&b.puff.v)), (12, R::S(b.s_lin)), (13, R::T(a)), (14, R::T(z))]);
         let out = |v: &TextureView| group(d, &l.screen_out, &[(0, R::T(v))]);
         Groups {
-            light: group(d, &l.light, &[(0, R::B(b.frame_b)), (1, R::T(&ga.v)), (2, R::T(&gn.v)), (3, R::T(&gm.v)), (4, R::T(&depth.v)), (5, R::T(&ao[p].v)), (6, R::T(&ssr[p].v)), (7, R::T(&fog.v)), (8, R::T(&b.shadow.v)), (9, R::S(b.s_cmp)), (10, R::T(&sh[0].v)), (11, R::T(&sh[1].v)), (12, R::T(&sh[2].v)), (13, R::T(&b.pano.v)), (14, R::T(&b.noise.v)), (15, R::S(b.s_rep)), (16, R::S(b.s_lin)), (17, R::B(b.lamp_b)), (18, R::T(&b.cube.v)), (19, R::T(&b.sky.v)), (20, R::T(&b.cloud.v)), (21, R::B(b.fine_b)), (22, R::B(&edges))]),
-            shade: group(d, &l.shade, &[(0, R::B(b.frame_b)), (1, R::T(&hz.v)), (2, R::T(&gn.v)), (3, R::T(&b.shadow.v)), (4, R::B(&edges))]),
+            light: group(d, &l.light, &[(0, R::B(b.frame_b)), (1, R::T(&ga.v)), (2, R::T(&gn.v)), (3, R::T(&gm.v)), (4, R::T(&depth.v)), (5, R::T(&ao[p].v)), (6, R::T(&ssr[p].v)), (7, R::T(&fog.v)), (8, R::T(&b.shadow.v)), (9, R::S(b.s_cmp)), (10, R::T(&sh[0].v)), (11, R::T(&sh[1].v)), (12, R::T(&sh[2].v)), (13, R::T(&b.pano.v)), (14, R::T(&b.noise.v)), (15, R::S(b.s_rep)), (16, R::S(b.s_lin)), (17, R::B(b.lamp_b)), (18, R::T(&b.cube.v)), (21, R::B(b.fine_b)), (22, R::B(&edges)), (23, R::B(b.flame_b)), (24, R::T(&hz.v)), (25, R::T(&damp.v))]),
+            sky: group(d, &l.sky, &[(0, R::B(b.frame_b)), (7, R::T(&fog.v)), (14, R::T(&b.noise.v)), (15, R::S(b.s_rep)), (16, R::S(b.s_lin)), (19, R::T(&b.sky.v)), (20, R::T(&b.cloud.v))]),
+            shade: group(d, &l.shade, &[(0, R::B(b.frame_b)), (1, R::T(&hz.v)), (2, R::T(&hn.v)), (3, R::T(&b.shadow.v)), (4, R::B(&edges))]),
             fine: group(d, &l.fine, &[(0, R::B(b.frame_b)), (1, R::T(&hz.v)), (2, R::B(b.lamp_b)), (3, R::B(b.tile_b)), (4, R::B(b.fine_b))]),
-            half: group(d, &l.half, &[(0, R::T(&depth.v)), (1, R::T(&hz.v))]), mist: group(d, &l.mist, &[(0, R::T(&fog0.v)), (1, R::T(&hz.v)), (2, R::T(&fog.v))]),
+            half: group(d, &l.half, &[(0, R::T(&depth.v)), (1, R::T(&hz.v)), (2, R::T(&gn.v)), (3, R::T(&hn.v))]), mist: group(d, &l.mist, &[(0, R::T(&fog0.v)), (1, R::T(&hz.v)), (2, R::T(&fog.v)), (3, R::B(b.frame_b))]),
             screen, out: [out(&ao0.v), out(&ssr0.v), out(&fog0.v)],
             resolve: wipe(&ao[1 - p].v, &ssr[1 - p].v),
+            damp: group(d, &l.damp, &[(0, R::B(b.frame_b)), (1, R::T(&ssr[p].v)), (2, R::T(&gm.v)), (3, R::T(&damp.v))]),
             resolve_out: group(d, &l.rl_out, &[(0, R::T(&ao[p].v)), (1, R::T(&ssr[p].v))]),
             tile: post4(&hist[p].v, &hist[p].v, &gv.v, &soft[1].v),
             tile_max: post(&tiles[0].v, &tiles[0].v, &gv.v),
@@ -1484,8 +1544,9 @@ fn targets(b: &Borrowed, size: (u32, u32), scale: f32, old: Option<(&Targets, us
             up: (0..BLOOM - 1).map(|i| post(&bloom[i + 1].v, &bloom[i + 1].v, &gv.v)).collect(),
             expose: group(d, &l.expose, &[(0, R::B(b.frame_b)), (1, R::T(&bloom[4].v)), (6, R::B(b.expo_b))]),
             flare: [post(&bloom[1].v, &bloom[1].v, &gv.v), post(&flare[0].v, &flare[0].v, &gv.v), post(&flare[1].v, &bloom[3].v, &gv.v)],
-            last: post5(&hist[p].v, &bloom[0].v, &lens.v, &tiles[1].v, &flare[0].v),
+            last: post8(&hist[p].v, &bloom[0].v, &lens.v, &tiles[1].v, &flare[0].v, &blur.v, &glass[0].v, &glass[1].v),
+            defocus: post(&hist[p].v, &hist[p].v, &gv.v),
         }
     }).into_iter().collect();
-    Targets { ga, gn, gm, gv, depth, hdr, soft, lens, hist, tiles, bloom, flare, w, h, groups, past: [ao, ssr], carry }
+    Targets { blur, glass, ga, gn, gm, gv, depth, hdr, soft, lens, hist, tiles, bloom, flare, w, h, hw, hh, k, groups, past: [ao, ssr], carry }
 }
