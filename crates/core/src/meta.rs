@@ -44,6 +44,11 @@ pub const CARS: [CarSpec; 6] = [
 
 /// A paint to choose in the garage: linear RGB and metallic flake.
 impl CarSpec {
+    /// The colour of the driver's stripes: the paint, brightened if it is dark; a car without much colour of its own lends them that of its wheels, or else orange.
+    pub fn accent(&self) -> [f32; 3] {
+        let vivid = |c: [f32; 3]| { let (hi, lo) = (c.iter().fold(0.0f32, |a, b| a.max(*b)), c.iter().fold(1.0f32, |a, b| a.min(*b))); (hi - lo > 0.45 * hi && hi > 0.08).then(|| c.map(|x| x * (0.55 / hi).max(1.0).min(3.2))) };
+        vivid(self.paint).or_else(|| vivid(self.rim)).unwrap_or([0.72, 0.16, 0.02])
+    }
     pub fn engine(&self) -> &'static str {
         match self.tuning.voice { Voice::Four => "Turbo four", Voice::HighRev => "High-revving four", Voice::Six => "Big turbo straight six", Voice::SixTurbo => "Turbo straight six", Voice::Rotary => "Twin-turbo rotary", Voice::Eight => "Twin-turbo straight six" }
     }

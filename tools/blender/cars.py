@@ -4,12 +4,12 @@ Shapes follow the proportions of famous drift cars; no badges or names are model
 import sys,os
 sys.path.insert(0,__import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from kit import *
-import form,carforms,carfaces
+import form,carforms,carfaces,dseat
 import arches
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 WR=.318
-COL=dict(paint='#e9e6de',lower='#111214',glass='#0a0d10',trim='#0b0b0c',rubber='#0d0d0e',rim='#c9a35a',steel='#8f9296',dark='#030303',tail='#ff1a0c',brake='#ff1a0c',taildim='#4a0806',head='#fff1d0',lens='#aab2ba',clear='#dfe6ea',cabin='#1b1c1f',seat='#101114',belt='#a3160e',suit='#23262c',helm='#e8e6e0',cage='#4a4e54',plateink='#12391f',bowl='#c9ced2',amber='#d9660a',plate='#d8d8d2',carbon='#15161a',caliper='#b3150c',accent='#c9a35a')
+COL=dict(paint='#e9e6de',lower='#111214',glass='#0a0d10',trim='#0b0b0c',rubber='#0d0d0e',rim='#c9a35a',steel='#8f9296',dark='#030303',tail='#ff1a0c',brake='#ff1a0c',taildim='#4a0806',head='#fff1d0',lens='#aab2ba',clear='#dfe6ea',cabin='#1b1c1f',seat='#101114',cushion='#17181b',webbing='#0e0f12',beltline='#6f7278',belt='#a3160e',suit='#23262c',helm='#e8e6e0',cage='#4a4e54',plateink='#12391f',bowl='#c9ced2',amber='#d9660a',plate='#d8d8d2',carbon='#15161a',caliper='#b3150c',accent='#c9a35a')
 def sm(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 
 # ------------------------------------------------------------------ designs
@@ -310,7 +310,7 @@ class Car:
     def __init__(s,d): s.gl=[]; s.lamps=[]; s.lite=False; s.pop=[]; s.popgl=[]; s.hinge=None; s.d=d; s.root=link(bpy.data.objects.new('Car',None)); s.m={k:None for k in COL}
     def mt(s,k):
         if s.m[k] is None:
-            c=COL[k]; r={'paint':.24,'glass':.03,'lower':.4,'trim':.5,'rubber':.85,'rim':.22,'steel':.3,'dark':.95,'head':.1,'lens':.06,'carbon':.3,'plate':.5,'cabin':.8,'seat':.8,'suit':.8,'belt':.6,'bowl':.12,'clear':.02}.get(k,.25); e={'tail':6,'brake':14,'head':25,'taildim':.5,'amber':.8}.get(k)
+            c=COL[k]; r={'paint':.24,'glass':.03,'lower':.4,'trim':.5,'rubber':.85,'rim':.22,'steel':.3,'dark':.95,'head':.1,'lens':.06,'carbon':.3,'plate':.5,'cabin':.8,'seat':.8,'cushion':.92,'webbing':.62,'beltline':.6,'suit':.8,'belt':.6,'bowl':.12,'clear':.02}.get(k,.25); e={'tail':6,'brake':14,'head':25,'taildim':.5,'amber':.8}.get(k)
             s.m[k]=mat(k,c,r,1. if k in('rim','steel','lens','bowl') else 0.,emit=c if e else None,es=e or 0,coat=1. if k in('paint','glass','taildim','carbon') else 0)
         return s.m[k]
     def patch(s,poly,fr,m,off=.002,step=.045,smooth=60,pane=False,holes=()):
@@ -528,40 +528,38 @@ def finish(c,keep=KEEP):
     me.normals_split_custom_set(cn.tolist())
 def bowat(d,x):
     q=d['cab']; Ax,Bx,Cx,Dx=[q[k][0] for k in 'ABCD']; mid=.5*(Bx+Cx); return float(.105*sm(mid+.05,Bx+.22,x)*(1-sm(Ax-.02,Ax+.42,x))-(.075 if Cx-Dx>.3 else .02)*(1-sm(Cx-.10,mid,x)))
+def hip(d):
+    """Where the driver sits: hip point forward and up, and the size that leaves room for a helmet under this roof."""
+    Bx=d['cab']['B'][0]; r=float(topline(d,np.array([Bx-.55]))[0][0])-.060; s=min(.965,(r-.205)/1.022); z=.205+.194*s+.6*max(0,min(.10,r-.205-1.022*s)); return Bx+.045-.372*s,z,s
+SWEEP=((-.18,-.036),(-.15,-.007),(-.12,.006),(-.09,.019),(-.06,.032),(-.03,.046),(0,.059),(.03,.073),(.06,.086),(.09,.100),(.12,.107),(.15,.107),(.18,.093),(.21,.029))
+def furniture(xd,belt,hp,wide=1.4):
+    """Dashboard, its lower part, the cowl over the instruments and the centre screen, as (middle, size). SWEEP is how far forward of the wheel's centre the driver's
+    hands come at every height, over the whole turn of the wheel; whatever faces them starts beyond that."""
+    def box(x0,x1,least,y,w,z0,z1):
+        near=max([x0]+[hp[0]+(.372+x)*hp[2]+.014 for z,x in SWEEP if z0-.03<hp[1]+(.352+z)*hp[2]<z1+.03]); far=max(x1,near+least); return ((near+far)/2,y,(z0+z1)/2),(far-near,w,z1-z0)
+    o=dict(dash=box(xd-.17,xd+.17,.16,0,wide,belt-.160,belt-.030),lower=box(xd-.20,xd-.06,.08,0,wide-.08,belt-.330,belt-.130),cowl=box(xd-.25,xd-.09,.13,-.36,.34,belt-.090,belt))
+    (x,_,_),(l,_,_)=o['lower']; o['screen']=((x-l/2+.005,0,belt-.15),(.012,.17,.10)); return o
 def cabin(c,d):
     """Hollow the car out and furnish it: dashboard, bucket seats, belts, cage and somebody at the wheel."""
     R=c.root; xs,full=d['_rows']; q=d['cab']; Ax,Bx,Cx,Dx=[q[k][0] for k in 'ABCD']; FX,RX=d['ax'][:2]; m=(xs>Dx+.03)&(xs<Ax-.06); H=full[m][::3].copy(); X0=xs[m][::3]
     for r in H:
-        up=r[:,2]>.30; r[:,1]*=.925; r[:,2]=np.where(up,np.maximum(.30,r[:,2]-.036*sm(.70,.95,r[:,2])),.30)
+        up=r[:,2]>.30; r[:,1]*=.925; r[:,2]=np.where(up,np.maximum(.30,r[:,2]-.036*sm(.70,.95,r[:,2])),.30 if r[0,0]>Bx+.62 or r[0,0]<Bx-.85 else .20)
         nr=(np.abs(r[:,0]-RX)<.50)|(np.abs(r[:,0]-FX)<.50); lo=nr&(r[:,2]<.76); r[:,1]=np.where(lo,np.clip(r[:,1],-.43,.43),r[:,1])
     n,K,_=H.shape; c.cut(recalc(mesh('cavity',H.reshape(-1,3),[tuple(f) for f in grid_faces(n,K,True).tolist()]+[tuple(range(K)),tuple(range((n-1)*K,n*K))],c.mt('cabin'),parent=R)))
     top=lambda x: float(topline(d,np.array([x]))[0][0]); sx=Bx-.055; belt=float(interp(d['zs'],np.array([0.]))[0]); s=c.solid; b=c.blob; w=float(interp(d['ws'],np.array([.2]))[0])-.10
     # dashboard: a padded top that rises over the instruments, centre console, three gauges on the pillar side
-    xd=Ax-.33; s((xd,0,belt-.095),(.34,2*w-.02,.13),'seat',.045); s((xd-.13,0,belt-.23),(.14,2*w-.10,.20),'cabin',.04); s((xd-.17,-.36,belt-.045),(.16,.34,.09),'seat',.035); s((xd-.20,0,.50),(.30,.20,.36),'cabin',.04); s((xd-.42,0,.40),(.60,.17,.16),'cabin',.03)
-    for k in range(3): p=lathe('gauge',[(0,.0),(.024,.0),(.027,.006),(.027,-.03),(0,-.03)],c.mt('trim'),16,R); p.location=(xd-.10,-.07+k*.07,belt-.012); p.rotation_euler=(0,0,math.pi/2)
-    s((xd-.195,0,belt-.15),(.012,.17,.10),'lower',.006); c.tube([(xd-.42,.02,.47),(xd-.44,.0,.60)],[.010,.008],'steel',8); b((xd-.44,0,.62),(.045,.045,.045),'trim',None,1); c.tube([(xd-.52,.10,.47),(xd-.58,.10,.72)],[.011,.013],'steel',8)
-    # wheel
-    wx=(sx+.10,-.36,belt-.085); A=np.linspace(0,2*math.pi,25)[:-1]; t=.42; c.tube([(wx[0]+.165*math.sin(a)*math.sin(t),wx[1]+.165*math.cos(a),wx[2]+.165*math.sin(a)*math.cos(t)) for a in A],.0145,'seat',8,True)
-    for a in(-.15,math.pi+.15,-math.pi/2): c.tube([(wx[0]+.02,wx[1],wx[2]),(wx[0]+.155*math.sin(a)*math.sin(t),wx[1]+.155*math.cos(a),wx[2]+.155*math.sin(a)*math.cos(t))],[.016,.010],'trim',6)
-    b((wx[0]+.01,wx[1],wx[2]),(.05,.07,.07),'trim',None,1); c.tube([(wx[0]+.02,wx[1],wx[2]),(xd-.02,wx[1],belt-.13)],.022,'trim',8)
-    sh=top(sx-.50)-.36 # shoulder height follows the roof
-    for y in(.36,-.36):
-        xb=sx-.42; V=[]; Z=np.linspace(.34,sh+.17,9)
-        for j,z in enumerate(Z):   # shell of a fixed-back bucket: hugging sides, shoulder wings, head part
-            u=j/8; x=xb-.20*u-.02; hw=np.interp(u,[0,.25,.55,.70,.80,.90,1],[.205,.215,.225,.25,.17,.135,.10]); wg=np.interp(u,[0,.3,.55,.72,.85,1],[.13,.12,.09,.11,.09,.03])
-            V+=[(x+wg,y-hw,z),(x+.03,y-hw*.86,z),(x,y-hw*.45,z),(x,y+hw*.45,z),(x+.03,y+hw*.86,z),(x+wg,y+hw,z),(x+wg-.01,y+hw+.018,z),(x-.03,y+hw*.8,z),(x-.045,y,z),(x-.03,y-hw*.8,z),(x+wg-.01,y-hw-.018,z)]
-        recalc(mesh('bucket',V,[tuple(f) for f in grid_faces(9,11,True).tolist()]+[tuple(range(11)),tuple(range(88,99))],c.mt('seat'),50,R)); s((xb+.20,y,.40),(.46,.42,.13),'seat',.05); [s((xb+.22,y+e*.215,.45),(.44,.045,.13),'seat',.02) for e in(1,-1)]
-        for e in(.075,-.075): c.tube([(sx-.80,y+e*.6,sh-.03),(xb-.135+.0,y+e,sh+.02),(xb-.05,y+e*1.05,sh-.12),(xb+.03,y+e*.5,.50)] if y>0 else [(sx-.80,y+e*.6,sh-.03),(xb-.10,y+e*1.2,sh+.055),(xb+.055,y+e*1.3,sh-.08),(xb+.12,y+e*.4,.55)],[.012]*4,'belt',4)
+    xd=Ax-.33; hp=hip(d); c.hip=hp; D_=furniture(xd,belt,hp,2*w-.02); s(*D_['dash'],'seat',.045); s(*D_['lower'],'cabin',.04); s(*D_['cowl'],'seat',.035); s((xd-.20,0,.50),(.30,.20,.36),'cabin',.04); s((xd-.42,0,.40),(.60,.17,.16),'cabin',.03)
+    for k in range(3): p=lathe('gauge',[(0,.0),(.024,.0),(.027,.006),(.027,-.03),(0,-.03)],c.mt('trim'),16,R); p.location=(D_['dash'][0][0]-D_['dash'][1][0]/2+.07,-.07+k*.07,belt-.012); p.rotation_euler=(0,0,math.pi/2)
+    s(*D_['screen'],'lower',.006); c.tube([(xd-.42,.02,.47),(xd-.44,.0,.60)],[.010,.008],'steel',8); b((xd-.44,0,.62),(.045,.045,.045),'trim',None,1); c.tube([(xd-.52,.10,.47),(xd-.58,.10,.72)],[.011,.013],'steel',8)
+    # the seats, shaped around the driver (driver.py), who is a model of their own; everybody fits under every roof
+    for y in(-.36,.36): dseat.build(c,(hp[0],y,hp[1]),hp[2],R,s,mesh,grid_faces,recalc)
+    hub=np.array([hp[0]+.372*hp[2],-.36,hp[1]+.352*hp[2]]); c.tube([tuple(hub+hp[2]*np.array([.115,0,-.051])),(max(D_['dash'][0][0],hub[0]+.18),-.36,belt-.14)],.030,'trim',12); sh=hp[1]+.47*hp[2]
     # cage
     hx=sx-.80; hz=top(hx)-.075; r=.021; wz=lambda x: float(interp(d['wr'],np.array([x]))[0])-.05; ho=[(hx,-w+.02,.32),(hx,-w+.03,belt),(hx,-wz(hx),hz-.05),(hx,-wz(hx)+.07,hz),(hx,wz(hx)-.07,hz),(hx,wz(hx),hz-.05),(hx,w-.03,belt),(hx,w-.02,.32)]; c.tube(ho,r,'cage',10)
     for sg in(1,-1):
         c.tube([(hx,sg*(wz(hx)-.01),hz-.03),(sx-.35,sg*(wz(sx-.3)-.005),top(sx-.35)-.082),(Bx-.03,sg*(wz(Bx)-.0),top(Bx-.03)-.088),(.5*(Ax+Bx),sg*(wz(.5*(Ax+Bx))-.03),top(.5*(Ax+Bx))-.115),(Ax-.10,sg*(w-.02),belt-.06)],r,'cage',10)
         if hx-.10>Dx+.25: c.tube([(hx,sg*wz(hx)*.9,hz-.05),(max(Dx+.12,hx-.62),sg*.50,belt-.10)],r,'cage',10)
     c.tube([(hx,-w+.03,sh-.02),(hx,w-.03,sh-.02)],r,'cage',10); c.tube([(hx,-wz(hx)+.03,hz-.04),(hx,w-.04,.42)],r,'cage',10)
-    # driver
-    y=-.36; b((sx-.50,y,sh-.13),(.24,.37,.42),'suit',(0,-.18,0)); b((sx-.49,y,sh+.10),(.13,.13,.10),'suit'); hz_=min(sh+.215,top(sx-.46)-.175); b((sx-.455,y,hz_),(.275,.225,.255),'helm',(0,-.05,0)); b((sx-.395,y,hz_+.012),(.18,.185,.095),'glass',(0,-.05,0))
-    for e in(1,-1): c.tube([(sx-.50,y+e*.185,sh+.0),(sx-.30,y+e*.235,sh-.19),(sx-.13,y+e*.20,wx[2]-.03),(wx[0]-.03,y+e*.155,wx[2]+.045)],[.060,.050,.042,.034],'suit',10); b((wx[0]-.005,y+e*.158,wx[2]+.05),(.075,.055,.095),'trim',None,1)
-    for e in(1,-1): c.tube([(sx-.42,y+e*.09,.47),(sx-.02,y+e*.10,.60),(sx+.28,y+e*.09,.42)],[.085,.068,.05],'suit',10)
 def bowed(F,xc,yc,front,n=13):
     """A line across a screen through the given corner, bowed the way the glass is: (x,y) from one side to the other."""
     A,B,C,D=F.cab; m=.5*(B+C); K=float(F.shift(np.array([xc]))[0])*.9 if F.mono else float(F.bf*form.sm(m,B+.10,xc)) if front else -float(F.bb*form.sm(m,C-.05,xc)); return [(xc+K*((yc/.62)**2.2-(abs(t)*yc/.62)**2.2),t*yc) for t in np.linspace(-1,1,n)]
@@ -1047,7 +1045,7 @@ if __name__=='__main__':
                 C_=LAST[0]; gl=C_.gl; body=[o for o in body if o not in gl and o not in C_.pop and o not in C_.popgl]
                 for o in gl:
                     if o.data.materials[0].name.startswith('glass'): o.data.materials[0]=bpy.data.materials.get('pane') or bpy.data.materials.new('pane')
-                put(NAMES[i],body,r,ao=14,dist=.6); put(NAMES[i]+'_g',gl,r)
+                put(NAMES[i],body,r,ao=14,dist=.6); put(NAMES[i]+'_g',gl,r); print('HIP',i,*['%.4f'%v for v in C_.hip])
                 if C_.pop: put(NAMES[i]+'_p',C_.pop,r); put(NAMES[i]+'_q',C_.popgl,r); print('HINGE',i,*['%.4f'%v for v in C_.hinge])
                 if i in(0,1,2):
                     w=[o for o in ws if o.location.x<0 and o.location.y>0][0]; w.rotation_euler=(0,0,0); K=kids(w); cal=[o for o in K if o.name.startswith(('cal','pis','bolt'))]; put('wheel%d'%CARS[i]['wheel'],[o for o in K if o not in cal],w,ao=10,dist=.15,ground=False)

@@ -25,6 +25,10 @@ fn wind(p: vec3f, h: f32, flex: f32, t: f32) -> vec3f {
 }
 fn flexy(id: u32, i: Inst) -> f32 { switch id { case 3u, 16u: { return i.flex; } case 19u: { return .011; } case 20u: { return .16; } default: { return 0.; } } }
 // Where a vertex really goes. Cards unfold around their base; coarse land ducks under the detailed ground while the camera is near.
+// Drivers: two bones to a vertex, kept behind the moving things (tint2 says where); the direction is folded on a square in the bytes that bones leave free.
+fn bone_i(v: VI, at: u32) -> vec3f { return mix(xf(I[at + u32(v.c.r * 255. + .5)], v.p), xf(I[at + u32(v.c.g * 255. + .5)], v.p), v.c.b); }
+fn bone_j(v: VI, at: u32) -> vec3f { return mix(xf(J[at + u32(v.c.r * 255. + .5)], v.p), xf(J[at + u32(v.c.g * 255. + .5)], v.p), v.c.b); }
+fn bone_n(v: VI, at: u32) -> vec3f { let e = (round(v.n.xy * 127.) * 254. + vec2f(round(v.n.z * 127.), round(v.c.a * 255.) - 127.)) / 32000.; let n = oct_dec(e * .5 + .5); return mix(xn(I[at + u32(v.c.r * 255. + .5)], n), xn(I[at + u32(v.c.g * 255. + .5)], n), v.c.b); }
 struct Place { p: vec3f, h: f32, uv: vec2f, t: f32, n: vec3f }
 fn place(v: VI, i: Inst, id: u32) -> Place {
   var o = Place(xf(i, v.p), max(v.p.y, 0.), vec2f(v.uv.x, v.uv.y), 1., v.n.xyz);
@@ -35,6 +39,7 @@ fn place(v: VI, i: Inst, id: u32) -> Place {
     case 3u: { o.uv.y = 1. - v.uv.y; }
     case 19u: { let f = normalize(vec3f(to.x, 0., to.z)); let r = vec3f(f.z, 0., -f.x); let bush = v.m.y > 21.5 / 255.; o.t = smoothstep(select(94., 58., bush), select(122., 74., bush), length(to)); let k = step(.002, o.t); o.p += (r * v.uv.x + vec3f(0., v.uv.y, 0.)) * k; o.h = v.uv.y; let sx = sign(v.uv.x) * select(1., -1., v.m.z > .5); o.uv = vec2f(.5 + .5 * sx, 1. - step(.01, v.uv.y)); o.n = f; }
     case 20u: { let k = 1. - smoothstep(60., 95., d); o.p += (vec3f(v.n.x, 0., v.n.z) * v.uv.x + vec3f(0., v.uv.y, 0.)) * k; o.h = v.uv.y * k; o.t = step(.01, v.uv.y); o.uv = vec2f(.5 + .5 * sign(v.uv.x), 1. - o.t); o.n = vec3f(-v.n.z, 0., v.n.x); }
+    case 25u: { o.p = bone_i(v, i.tint2 & 0xffffffu); o.h = 0.; }
     default: {}
   }
   return o;
@@ -43,9 +48,9 @@ fn place(v: VI, i: Inst, id: u32) -> Place {
   let i = I[v.i]; let j = J[v.i]; var o: VO; let id = u32(v.m.w * 255. + .5); var k = place(v, i, id); let fx = flexy(id, i);
   // A glowing tube is never drawn thinner than about a pixel, only dimmer: thinner lines break into dashes that crawl.
   var near = 1.; if (id == 10u && v.uv.y > 8.) { let w = dot(vec4f(F.vp[0].w, F.vp[1].w, F.vp[2].w, F.vp[3].w), vec4f(k.p, 1.)); let px = 2. * max(w, .1) / (length(vec3f(F.vp[0].y, F.vp[1].y, F.vp[2].y)) * F.res.y); let half_ = v.uv.x * .72 * length(i.r0.xyz); let s = clamp(.68 * px / half_, 1., 8.); k.p += xn(i, v.n.xyz) * v.uv.x * (s - 1.); k.uv.x = 1. / s; near = 1. + (s - 1.) * 2e-5 * dot(v.c.rgb, vec3f(1., 3., 7.)); }
-  let old = k.p + (xf(j, v.p) - xf(i, v.p));
+  var old = k.p + (xf(j, v.p) - xf(i, v.p)); if (id == 25u) { old = bone_j(v, i.tint2 & 0xffffffu); }
   o.p = wind(k.p, k.h, fx, F.cam.w); let q = wind(old, k.h, fx, F.cam.w - F.counts.w);
-  o.pos = F.vp * vec4f(o.p, 1.); o.pos.z *= near; o.cur = (F.vp_nj * vec4f(o.p, 1.)).xyw; o.prv = (F.prev_vp * vec4f(q, 1.)).xyw; var vn = v.n.xyz; if ((id == 4u || id == 11u) && v.uv.x > 2.) { vn = oct_dec((v.uv - 4.) * .5 + .5); } o.n = select(xn(i, vn), k.n, card(id)); o.ao = v.n.w; o.c = vec4f(v.c.rgb * v.c.rgb, select(v.c.a, k.t, card(id))); o.m = v.m; o.uv = k.uv; o.id = id; o.inst = v.i; return o;
+  o.pos = F.vp * vec4f(o.p, 1.); o.pos.z *= near; o.cur = (F.vp_nj * vec4f(o.p, 1.)).xyw; o.prv = (F.prev_vp * vec4f(q, 1.)).xyw; var vn = v.n.xyz; if ((id == 4u || id == 11u) && v.uv.x > 2.) { vn = oct_dec((v.uv - 4.) * .5 + .5); } o.n = select(xn(i, vn), k.n, card(id)); if (id == 25u) { o.n = bone_n(v, i.tint2 & 0xffffffu); } o.ao = v.n.w; o.c = vec4f(v.c.rgb * v.c.rgb, select(v.c.a, k.t, card(id))); o.m = v.m; o.uv = k.uv; o.id = id; o.inst = v.i; return o;
 }
 fn shadow_pos(v: VI) -> vec4f { let i = I[v.i]; let id = u32(v.m.w * 255. + .5); let k = place(v, i, id); var q = P * vec4f(wind(k.p, k.h, flexy(id, i), F.cam.w), 1.); q.z = min(q.z, 1.); return q; }
 @vertex fn vs_shadow(v: VI) -> @builtin(position) vec4f { return shadow_pos(v); }
@@ -201,6 +206,11 @@ fn shade(v: VO) -> G {
     case 12u: { // Running lights glow all the time; brake elements (metal flag) stay dark until the pedal goes down.
       let b = unpack4x8unorm(i.tint).a; let on = smoothstep(.55, .9, b); e = v.m.z * select(mix(4. * b + .4, 9., on), mix(.10, 34., on), me > .5); me = 0.; c = mix(vec3f(.9, .05, .02), vec3f(1., .13, .05), on); }
     case 13u: { e = v.m.z * 26. * i.glow; c = mix(vec3f(.10, .11, .12), c, sat(i.glow * 3.)); r = .05; }
+    case 25u: { // the driver: folds, seams and prints from their own pages; helmet and carbon are lacquered, the visor is a mirror
+      let kind = u32(v.m.y * 255. + .5); let t = tex(v.uv, 13 + i32(v.m.x * 255. + .5), ux, uy); c = mix(t.c, t.c * 1.25 * tint(i.tint), t.h); r = max(t.r, .04); me = 0.; ao *= t.ao;
+      var d = t.n - .004; if (kind == 1u || kind == 2u) { d = sign(d) * max(abs(d) - .035, vec2f(0.)); }
+      let s = sign(ux.x * uy.y - ux.y * uy.x); let e1 = (dx * uy.y - dy * ux.y) * s; let e2 = (dy * ux.x - dx * uy.x) * s; let l1 = length(e1); let l2 = length(e2); if (l1 > 0. && l2 > 0.) { n = normalize(n + e1 / l1 * d.x + e2 / l2 * d.y); }
+      if (kind == 1u) { oid = 4u; } if (kind == 2u) { oid = 11u; } if (kind == 3u) { me = 1.; } }
     case 14u: { c = tint(i.tint2); let s = inverseSqrt(max(dot(i.r0.xyz, i.r0.xyz), 1e-6)); let q = (mat3x3f(i.r0.xyz, i.r1.xyz, i.r2.xyz) * (v.p - vec3f(i.r0.w, i.r1.w, i.r2.w))) * s; let w = textureSampleGrad(t_noise, s_rep, q.xy * 2.1, dx.xy * 2.1, dy.xy * 2.1); let d = smoothstep(.45, .75, w.g) * .30; c = mix(c, vec3f(.07, .06, .05), d); r = mix(r * mix(.8, 1.3, w.r), .7, d); }
     case 15u: { e = v.m.z * i.glow * mix(.5, 6.5, night); if (i.glow > 1.4) { e *= 2.5; } if (me > .5) { e = v.m.z * 9. * i.glow; } me = 0.; let q = tint(i.tint); c *= max(q, vec3f(.05)); }
     case 17u: { // billboard: abstract animated sunset loop

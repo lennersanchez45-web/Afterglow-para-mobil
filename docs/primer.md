@@ -123,6 +123,8 @@ The engine already runs in two places: in the browser on WebGPU, and in the reco
 | engine and tyre sound, music | [`crates/audio/src`](../crates/audio/src) |
 | how the page talks to the engine | [`crates/web/src/lib.rs`](../crates/web/src/lib.rs) and [`web/game.js`](../web/game.js) |
 | how the cars are modelled | [`tools/blender/cars.py`](../tools/blender/cars.py) |
+| how the driver is modelled | [`tools/blender/dparts.py`](../tools/blender/dparts.py) |
+| how the driver moves | [`crates/render/src/driver.rs`](../crates/render/src/driver.rs) |
 
 ## Words
 
