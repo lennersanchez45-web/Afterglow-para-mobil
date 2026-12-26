@@ -96,7 +96,7 @@ impl App {
         let mut config = surface.get_default_config(&ad, w, h).ok_or("no surface configuration")?;
         config.format = format;
         surface.configure(&d, &config);
-        let packs: Vec<Vec<u8>> = packs.iter().map(|p| p.to_vec()).collect();
+        let packs: Vec<Vec<u8>> = packs.iter().map(|p| afterglow_render::pack::unfold(&p.to_vec())).collect();
         let packs: Vec<&[u8]> = packs.iter().map(|p| &p[..]).collect();
         let mut ql = [Quality::LOW, Quality::MEDIUM, Quality::HIGH, Quality::ULTRA][quality.min(3) as usize];
         // A negative scale is only where the automatic one starts, below 1 it is fixed, and 1 stays full unless a scene does not fit.

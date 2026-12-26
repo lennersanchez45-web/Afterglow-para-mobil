@@ -1,6 +1,7 @@
 // Page shell: input, meters and menus. Everything about the game itself lives in the Rust core.
 import init,{App} from './pkg/afterglow_web.js';
 import*as snd from './sound.js';
+import{unzip}from './unzip.js';
 import{show,meters,fresh,say,on,fmt}from './hud.js';
 import*as room from './garage.js';
 import*as photo from './photo.js';
@@ -10,7 +11,7 @@ const V=new URL(import.meta.url).search;
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),t0=performance.now(),cv=$('c'),hud=$('hud'),menu=$('menu');
 const bench=q.has('stage')||q.has('prof');
 const names=['world','nature','cars','cars_l','towers_l','nature_l','props','props_l','city','tunnel','skyline','garage','driver'];
-const get=async f=>{const r=await fetch('assets/'+f,{cache:'no-cache'});if(!r.ok)throw Error('Missing '+f);return new Uint8Array(await r.arrayBuffer())};
+const get=async f=>new Uint8Array(await(await unzip('assets/'+f,{cache:'no-cache'})).arrayBuffer());
 // --- input: keyboard, touch, gamepad ---
 const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,drift:false,id:null,x:0};
 const own=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'];
@@ -91,7 +92,7 @@ function frame(t){
 }
 try{
   if(!navigator.gpu)throw Error('This browser has no WebGPU. A current Chrome, Edge or Safari will run the game.');
-  options();heard();[packs,scans]=await Promise.all([Promise.all(names.map(n=>get(n+'.agp'))),get('tex.agt'),init({module_or_path:new URL('pkg/afterglow_web_bg.wasm'+V,import.meta.url)})]);
+  options();heard();[packs,scans]=await Promise.all([Promise.all(names.map(n=>get(n+'.agp'))),get('tex.agt'),init({module_or_path:unzip('pkg/afterglow_web_bg.wasm',{},V)})]);
   await build();
   if(q.has('prof'))app.profile();
   if(bench){menu.hidden=true;menu.style.display='none';if(q.has('stage'))app.start(1,+q.get('stage'))}
