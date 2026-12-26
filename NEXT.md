@@ -2,7 +2,32 @@
 
 The six new cars, the new traffic, the new sound, the new sky, sun rays and golden hour are all in the browser game (`dist`).
 Folders: see `README.md`. `media/` (clips, stills, art proposals) and `attic/` (one-off checking scripts, old models) stay out of git. So do the scans: `bash tools/scans/fetch.sh` downloads what is missing.
-Build: `bash tools/build_web.sh`; tests: `cargo test --release --workspace` (43).
+Build: `bash tools/build_web.sh`; tests: `cargo test --release --workspace` (44).
+
+## Speed, 26 Dec (branch `perf/sixty`)
+Real browsers, Ultra, Auto sharpness (Safari 2654x1490, Chrome 3024x1694): 60 frames in menu, garage, coast and city, at most 0.3 % late; sharpness garage .77-1.0,
+coast .59-.88, city .67. Before: Auto sat at .39-.45 in both browsers, and the menu ran at 37.
+- Auto was steered by the time until the browser reported a frame done, 5-7 ms too long. Now by the chip's own clock (`Meter` in `gpu.rs`; every frame has its own pair of
+  stamps, read three frames later: copied in the same frame, the last stamp is not there yet). Natively it matches the distance between frames to 0.05 ms. `pace.rs`: AIM 12.4, ROOM 13.4.
+- Full sharpness 3024x1722: rainy city 28.5 -> about 22 ms; garage 32 -> 19. From: light shader built twice, with and without flame (`FIRE`), glowing spots worked out once
+  (`flame.wgsl`), sky drawn on its own, half-size depth and directions shared (`half.wgsl`), fog at quarter size (`fog_at`, `mist.wgsl`), background blur of menu and
+  garage at half size and without samples that cannot count (`defocus`), no sky painting in the garage.
+- Drive: 510 ms of standing still -> one frame of about 45. `Next` in `crates/web/src/lib.rs` lays out the next run during menu and end screen. Restarting in the middle of a run has nothing prepared.
+- `even` in `game.js`: Safari tells the time in whole milliseconds; the game moves by the display's beat instead.
+- Pictures against the older build: 0.01-0.27 of 255 on average, trembling in motion the same or a little less in eight scenes.
+- Safari refuses `a >> 1u & 1` without brackets, the parser in our tests does not: test `shifts_have_brackets`.
+- Tools in `tools/speed`: `serve.py` + `run.sh safari|chrome "plan=garage,run,city&secs=10"` (the real page times itself), `ab.py` (shader variants in turns, skips moments when
+  other programs use the chip), `same.sh` (same frames, two builds), `tremble.py` (films by `tools/flicker/flk.sh`).
+
+Second round, resolution **Full** (the first round had only measured Auto; the owner saw 47 on Full). Safari 2654x1490, Ultra, bot at the wheel, medians of the chip's clock:
+city 18.4 -> 13.8 ms, pass 14.8, coast 12.0, bridge 11.2, garage 11.9; 60 in all of them, at most 0.4 % late. Full really drawn at 1.0: city 67-90 % of the time, pass 90 %, others always. Chrome (3024x1694): city 59.7, at 1.0 for 40 % of the time; pass 60, 86 %.
+- Helper pictures (reflections, haze, soft shade) no longer grow with the picture: step `k` 2, 2.5 or 3 by megapixels (`small_step`, `big()` in `common.wgsl`). Env `SMALL` forces it; the recorder uses 2 except with `BENCH`.
+- Blur chains of sky and car reflections in one compute pass each (`conv`, `convcube`); reflections on damp road smoothed once per small pixel (`damp.wgsl`); drops and rain threads at half size (`glass_` in `post.wgsl`).
+- Far shadow map every eighth frame, its soft edge follows the car (`sky_b.w`, `small.w`); trees sorted towards the sun. Do NOT cull casters that stand nearer the sun than the map reaches: they still shade (tried; the hill's shadow went).
+- `Pacer::sharp` for Full: down to .67 at most and only when late, back up by trying, because an idle chip slows its clock and looks busy at every size. The page passes on gaps of 100 ms at most, so loading is recognised from 90.
+- Without use: 16-bit arithmetic (0), a light shader per material (-0.2), fewer blur samples (more grain), half of the pixels lit (-1.9 but may flicker).
+- Pictures against round one: 0.2-0.7 of 255 on average, trembling equal in seven scenes. `try.py` measures shader variants, `even.sh` the spread over frames.
+- Left: 0.2-0.4 s standing still when a stage starts, once a single 80 ms gap in the city; cause unknown.
 
 ## Done on 24 Dec
 - Cars and traffic exported and in the game (`bash tools/build_cars.sh`), studio pictures in `media/stills/studio`.

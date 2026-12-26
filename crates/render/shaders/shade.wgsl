@@ -2,7 +2,7 @@
 // nothing seen (0). Only the last two kinds of tile need soft edges worked out pixel by pixel.
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var t_half: texture_2d<f32>;
-@group(0) @binding(2) var t_n: texture_2d<f32>;
+@group(0) @binding(2) var t_face: texture_2d<f32>;
 @group(0) @binding(3) var t_shadow: texture_depth_2d_array;
 @group(0) @binding(4) var<storage, read_write> O: array<u32>;
 var<workgroup> note: array<atomic<u32>, 4>;
@@ -21,7 +21,7 @@ fn look(p: vec3f, n: vec3f, j: f32) -> u32 { // the first step of shadow_in() in
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) l: vec3u, @builtin(workgroup_id) g: vec3u, @builtin(local_invocation_index) at: u32) {
   let m = vec2i(textureDimensions(t_half)) - 1; let t = vec2i(id.xy);
   if (all(t <= m)) { let z = textureLoad(t_half, t, 0).r; if (z > 0.) {
-    let nn = textureLoad(t_n, min(t * 2, vec2i(F.res.xy) - 1), 0); let n = oct_dec(nn.xy); if (dot(n, F.light.xyz) > -.05 || (nn.z > 0. && nn.w > .5)) {
-      let q = F.inv_vp * vec4f((vec2f(t * 2) + .5) * F.res.zw * vec2f(2., -2.) + vec2f(-1., 1.), z, 1.); atomicOr(&note[l.x / 4u + l.y / 4u * 2u], look(q.xyz / q.w, n, ign(vec2f(id.xy), F.origin.w))); } } }
-  workgroupBarrier(); if (at < 4u) { let k = g.xy * 2u + vec2u(at & 1u, at >> 1u); let w = shade_w(F.res.x); if (k.x < w) { O[k.y * w + k.x] = atomicLoad(&note[at]); } }
+    let nn = textureLoad(t_face, t, 0); let n = nn.xyz; if (dot(n, F.light.xyz) > -.05 || nn.w > .5) {
+      let q = F.inv_vp * vec4f((vec2f(big(t, F.small.x)) + .5) * F.res.zw * vec2f(2., -2.) + vec2f(-1., 1.), z, 1.); atomicOr(&note[l.x / 4u + l.y / 4u * 2u], look(q.xyz / q.w, n, ign(vec2f(id.xy), F.origin.w))); } } }
+  workgroupBarrier(); if (at < 4u) { let k = g.xy * 2u + vec2u(at & 1u, at >> 1u); let w = shade_w(textureDimensions(t_half).x); if (k.x < w) { O[k.y * w + k.x] = atomicLoad(&note[at]); } }
 }

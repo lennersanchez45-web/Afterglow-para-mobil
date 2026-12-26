@@ -24,10 +24,11 @@ fn dens(p: vec3f, h: f32, fine: bool) -> f32 { // km
 }
 @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let d = cloud_dir(pos.xy / R.size.xy); let mu = dot(d, R.light.xyz); let l = R.light.xyz; var sun = 0.; var amb = 0.; var tr = 1.; var dw = 0.; var ds = 0.;
+  var ph = vec4f(0.); { var c = 1.; for (var k = 0; k < 4; k++) { ph[k] = mix(hg(mu, -.22 * c), hg(mu, .82 * c), .72); c *= .52; } }
   let t0 = shell(d, LO); let t1 = min(shell(d, HI), t0 + 16. + 14. * d.y); let N = 72; let j = ign(pos.xy, R.size.z); let dt = (t1 - t0) / f32(N);
   if (t0 < 95.) { for (var i = 0; i < N; i++) { let t = t0 + (f32(i) + j) * dt; let p = d * t; let h = alt(p); let q = dens(p, h, t < 45.); if (q <= 0.) { continue; }
-      var od = 0.; var s0 = 0.; for (var k = 0; k < 6; k++) { let s1 = .055 * pow(2.05, f32(k)); let x = p + l * (s0 + s1) * .5; od += dens(x, alt(x), k < 2) * (s1 - s0); s0 = s1; }
-      let sg = 26.; let o = od * sg; var li = 0.; var a = 1.; var b = 1.; var c = 1.; for (var k = 0; k < 4; k++) { li += a * exp(-o * b) * mix(hg(mu, -.22 * c), hg(mu, .82 * c), .72); a *= .54; b *= .36; c *= .52; }
+      var od = 0.; var s0 = 0.; var s1 = .055; for (var k = 0; k < 6; k++) { if (k > 0) { s1 *= 2.05; } let x = p + l * (s0 + s1) * .5; od += dens(x, alt(x), k < 2) * (s1 - s0); s0 = s1; }
+      let sg = 26.; let o = od * sg; var li = 0.; { let e = exp(-o * vec4f(1., .36, .1296, .046656)) * vec4f(1., .54, .2916, .157464); li = dot(e, ph); }
       li *= mix(1., 1. - exp(-(o + q * 8.) * 1.2), .38 * sat(.6 - mu * .5)); let z = sat((h - LO) / (HI - LO)); let st = exp(-q * sg * dt); let k = tr * (1. - st); sun += k * li * 4.2; amb += k * mix(.24, 1., sqrt(z)) * mix(.75, 1., exp(-q * 2.)); dw += k; ds += k * t; tr *= st; if (tr < .008) { tr = 0.; break; } } }
   let dist = select(60., ds / max(dw, 1e-4), dw > 1e-4);
   return vec4f(sun, amb, tr, dist);

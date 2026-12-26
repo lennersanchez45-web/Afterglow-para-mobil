@@ -40,7 +40,7 @@ struct SO { @location(0) c: vec4f, @location(1) d: vec4f }
 fn rot2(p: vec2f, a: f32) -> vec2f { let s = sin(a); let c = cos(a); return vec2f(p.x * c - p.y * s, p.x * s + p.y * c); }
 @fragment fn fs_soft(v: VO) -> SO {
   let r = length(v.uv); if (r > 1.) { discard; }
-  let q = Q[v.i]; let age = q.k.z; let sd = q.k.w; let zd = textureLoad(t_depth, min(vec2i(v.pos.xy) * 2, vec2i(F.res.xy) - 1), 0); let sw = F.cloud_dark.w / max(zd, 1e-6); let me = F.cloud_dark.w / v.pos.z; let soft = sat((sw - me) / max(q.p.w * .7, .04)); let pre = q.c.a * soft * smoothstep(1.2, 5.6, me); if (pre < .004) { discard; }
+  let q = Q[v.i]; let age = q.k.z; let sd = q.k.w; let zd = textureLoad(t_depth, min(big(vec2i(v.pos.xy), F.small.x), vec2i(F.res.xy) - 1), 0); let sw = F.cloud_dark.w / max(zd, 1e-6); let me = F.cloud_dark.w / v.pos.z; let soft = sat((sw - me) / max(q.p.w * .7, .04)); let pre = q.c.a * soft * smoothstep(1.2, 5.6, me); if (pre < .004) { discard; }
       // A baked volume that goes through its own ages: billow, broken billow, strands. Its inside keeps turning faster than its rim.
       let tu = rot2(v.uv, q.k.y + q.m.w * (1. - r * r)); let uv = tu * vec2f(.5, -.5) + .5; let k = clamp(q.e.w, 0., 1.999); let g0 = i32(k); let va = i32(sd * 3.999); let l0 = g0 * 4 + va; let l1 = min(g0 + 1, 2) * 4 + ((va + 1) & 3); let m = smoothstep(.15, .85, fract(k)); let P = mix(textureSampleLevel(t_puff, s_lin, uv, l0, 0.), textureSampleLevel(t_puff, s_lin, uv, l1, 0.), m);
       // Air eats into it: large bites first, then the frayed edge. The noise lives in the puff's own frame, sized by the puff, so big clouds do not get big pixels.
@@ -52,10 +52,10 @@ fn rot2(p: vec2f, a: f32) -> vec2f { let s = sin(a); let c = cos(a); return vec2
 @vertex fn vs_lay(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32((i << 1u) & 2u) * 2. - 1., 1. - f32(i & 2u) * 2., 0., 1.); }
 // Lays the smoke over the picture. Each pixel takes the neighbours that saw the same surface behind the smoke, so outlines stay crisp.
 @fragment fn fs_lay(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-  let uv = pos.xy * F.res.zw; let q = pos.xy * .5 - .25; let i = vec2i(floor(q)); let f = q - floor(q); let hm = vec2i(textureDimensions(t_soft)) - 1; let a = textureLoad(t_soft, clamp(i, vec2i(0), hm), 0); let b = textureLoad(t_soft, clamp(i + vec2i(1, 0), vec2i(0), hm), 0); let c = textureLoad(t_soft, clamp(i + vec2i(0, 1), vec2i(0), hm), 0); let d = textureLoad(t_soft, clamp(i + 1, vec2i(0), hm), 0);
+  let uv = pos.xy * F.res.zw; let q = (pos.xy - F.small.z) * F.small.y - .5; let i = vec2i(floor(q)); let f = q - floor(q); let hm = vec2i(textureDimensions(t_soft)) - 1; let a = textureLoad(t_soft, clamp(i, vec2i(0), hm), 0); let b = textureLoad(t_soft, clamp(i + vec2i(1, 0), vec2i(0), hm), 0); let c = textureLoad(t_soft, clamp(i + vec2i(0, 1), vec2i(0), hm), 0); let d = textureLoad(t_soft, clamp(i + 1, vec2i(0), hm), 0);
   if (a.a + b.a + c.a + d.a < .004) { discard; }
   let z = 1. / max(textureLoad(t_depth, vec2i(pos.xy), 0), 1e-6); let m = vec2i(F.res.xy) - 1; var w = vec4f((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y);
-  for (var k = 0; k < 4; k++) { let zz = 1. / max(textureLoad(t_depth, clamp((i + vec2i(k & 1, k >> 1u)) * 2, vec2i(0), m), 0), 1e-6); w[k] = (w[k] + .002) / (.03 + abs(z - zz) / min(z, zz)); }
+  for (var k = 0; k < 4; k++) { let zz = 1. / max(textureLoad(t_depth, clamp(big(i + vec2i(k & 1, k >> 1u), F.small.x), vec2i(0), m), 0), 1e-6); w[k] = (w[k] + .002) / (.03 + abs(z - zz) / min(z, zz)); }
   var o = (a * w.x + b * w.y + c * w.z + d * w.w) / (w.x + w.y + w.z + w.w);
   // The car is what the player steers by: smoke that drifts between it and the eye never closes up completely. Thin smoke is left alone.
   let h = F.inv_vp * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), .5, 1.); let ray = normalize(h.xyz / h.w - F.cam.xyz); let e = F.car.xyz + vec3f(0., .65, 0.) - F.cam.xyz; let t = dot(e, ray); let ds = e - ray * t; let me = textureSampleLevel(t_softd, s_lin, uv, 0.); if (t > 0. && me.a > .001) { let g = exp(-dot(ds, ds) * .34) * smoothstep(1.5, -.5, me.r / me.a - t); o *= 1. - .46 * g * o.a; }

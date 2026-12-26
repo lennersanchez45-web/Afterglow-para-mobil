@@ -102,9 +102,11 @@ The scripts pack everything into files of our own: `.agp` for models and `.agt` 
 
 ## Staying at 60 frames a second
 
-A frame may take 16.7 thousandths of a second. The game measures itself and aims for about 11.5, which leaves some room. When a scene gets heavy, *Auto* draws the picture at a lower resolution, in eight steps from full size down to 39 % of width and height. The last stage then rebuilds the full size from several frames in a row, which hides most of it.
+A frame may take 16.7 thousandths of a second. The game reads off the graphics chip's own clock how long each frame kept it busy, and aims for about 12.4, which leaves some room. When a scene gets heavy, *Auto* draws the picture at a lower resolution, in eight steps from full size down to 39 % of width and height. The last stage then rebuilds the full size from several frames in a row, which hides most of it.
 
-Other savings: shadows, sky and surroundings are only partly redrawn each frame, smoke and reflections are worked out at half size, and each lamp is counted only where its light arrives.
+*Full* stays at full size and only gives way, to two thirds at the least, for as long as a scene does not fit.
+
+Other savings: shadows, sky and surroundings are only partly redrawn each frame, smoke is worked out at half size, reflections at a half to a third and fog smaller still, and each lamp is counted only where its light arrives. While the menu is showing, the next course is already being built and sent to the chip, so *Drive* starts almost at once. Only starting again in the middle of a run still takes about a third of a second.
 
 ## Other platforms
 

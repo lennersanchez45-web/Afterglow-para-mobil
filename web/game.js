@@ -64,20 +64,25 @@ function size(){
 function refit(){if(!app||photo.shooting())return;const[w,h]=size();if(w!=cv.width||h!=cv.height){cv.width=w;cv.height=h;app.resize(w,h,app.scale())}}
 let packs,scans,busy=false,trim=1,late=0;
 // Auto keeps 60 above everything: once the drawn share is at its floor, the output gives way too.
-function ease(){if(gfx.s||bench||q.has('w')||!app)return;const x=ft.slice(-60).sort((a,b)=>a-b);if(x.length<60)return;late=x[30]>18.5&&app.scale()<.47&&!app.held()?late+1:0;if(late>2&&trim>.55){late=0;trim*=.82;const[w,h]=size();cv.width=w;cv.height=h;app.resize(w,h,.59)}}
+function ease(){if(gfx.s||bench||q.has('w')||!app)return;const x=ft.slice(-60).sort((a,b)=>a-b);if(x.length<60)return;late=x[30]>18.5&&app.scale()<.47&&app.load()>13&&!app.held()?late+1:0;if(late>2&&trim>.55){late=0;trim*=.82;const[w,h]=size();cv.width=w;cv.height=h;app.resize(w,h,.59)}}
 async function build(){
   busy=true;const keep=app?app.save():store.get();if(app){const a=app;app=null;window.app=null;await new Promise(r=>setTimeout(r,60));a.free()}
   [cv.width,cv.height]=size();app=await App.create(cv,packs,scans,gfx.q,gfx.s||-start[gfx.q],keep);window.app=app;app.seat(gfx.v);$('again').hidden=true;if(q.has('car'))app.look_at(+q.get('car'));busy=false}
 function options(){for(const n of['q','s','f','h','v'])for(const e of $('opts').elements[n])e.checked=+e.value==gfx[n];$('fps').hidden=!gfx.f;show(gfx.h)}
-function told(){if(!$('opts').hidden&&app)$('res2').textContent=`Output ${cv.width} × ${cv.height}, drawing ${Math.round(app.scale()*100)}% of it each frame`}
+function told(){if(!$('opts').hidden&&app)$('res2').textContent=`Output ${cv.width} × ${cv.height}, drawing ${Math.round(app.scale()*100)}% of it each frame${gfx.s==1?'. Full eases off for a moment when a scene is too heavy for 60 fps':''}`}
 $('gfx').onclick=()=>{const o=$('opts');o.hidden=!o.hidden;$('gfx').setAttribute('aria-expanded',!o.hidden);told()};
 function heard(){for(const e of document.querySelectorAll('[data-vol]')){e.value=snd.vol[e.dataset.vol]*100;e.style.setProperty('--at',e.value+'%')}$('mute').checked=!snd.vol.mute}
 $('opts').oninput=e=>{const k=e.target.dataset?.vol;if(k){snd.vol[k]=e.target.value/100;snd.vol.mute=0}else if(e.target.id=='mute')snd.vol.mute=+!e.target.checked;else return;snd.level();heard()};
 for(const b of document.querySelectorAll('#menu button'))b.addEventListener('pointerenter',()=>snd.cue(40,2,0));
 $('opts').onchange=async e=>{if(!e.target.name)return;gfx[e.target.name]=+e.target.value;try{localStorage.afterglowGfx=JSON.stringify(gfx)}catch{}options();if(e.target.name=='v')app?.seat(gfx.v);if(['f','h','v'].includes(e.target.name)||busy||!app)return;$('res2').textContent='Applying';$('go').disabled=$('cars').disabled=true;try{const g={...gfx};await build();while(gfx.q!=g.q||gfx.s!=g.s){Object.assign(g,gfx);await build()}}catch(x){$('res2').textContent=x.message||String(x);console.error(x)}$('go').disabled=$('cars').disabled=false;told()};
+// Frames are shown at an even beat, but some browsers tell the time in whole milliseconds. The game moves on by the beat itself, and what that
+// leaves over against the real clock is made up for bit by bit, so nothing on screen trembles.
+let beat=16.667,owed=0;
+function even(gap){if(!(gap<250)){owed=0;return gap}if(n%30==0&&ft.length>40){const x=ft.slice(-40).sort((a,b)=>a-b).slice(10,30);beat=x.reduce((a,b)=>a+b,0)/x.length}
+  const k=Math.max(1,Math.round(gap/beat)),d=k*beat;if(Math.abs(gap-d)>3){owed=0;return gap}owed+=gap-d;const fix=owed*.06;owed-=fix;return d+fix}
 function frame(t){
-  requestAnimationFrame(frame);if(t-prev<12||photo.shooting())return;if(!app){prev=0;return}if(app.queued()>1&&t-prev<100||!playing&&!bench&&!room.open()&&!reel.open()&&!document.hasFocus()&&t-prev<95)return; // a menu nobody is using must not keep the graphics chip busy
-  const dt=Math.min((t-prev)/1000,.1);if(prev)ft.push(t-prev);prev=t;const a=performance.now();
+  requestAnimationFrame(frame);if(t-prev<12||photo.shooting())return;if(!app){prev=0;return}if(app.queued()>2&&t-prev<100||!playing&&!bench&&!room.open()&&!reel.open()&&!document.hasFocus()&&t-prev<95)return; // a menu nobody is using must not keep the graphics chip busy
+  const dt=prev?Math.min(even(t-prev)/1000,.1):0;if(prev)ft.push(t-prev);prev=t;const a=performance.now();
   if(playing&&!photo.open())buttons();const pic=photo.open(),film=reel.open();if(pic)photo.tick(down,dt);else if(room.open())room.tick(down);else if(!playing&&!bench&&!film)app.orbit(turn+=dt*.10);const[s,d,b,gas,n2]=playing&&!pic||q.has('bot')&&bench?input():[0,false,0,0,false];app.watch(document.hasFocus());app.frame(dt||.016,s,d,+b,+gas,!!n2);if(pic&&photo.open())photo.seen();else if(film&&!pic)reel.tick();const v=app.view(),e=app.events();snd.tell(app.sound(pic?0:playing||bench||film?1:after?2:0),playing||bench||film?e:0);
   if(playing&&!pic){meters(v,dt);if(v[0]==1&&!touch&&t-asked>1600&&v[8]<105){asked=t;say('Hold Up to drive',1)}for(let i=0;i<e.length;i+=3)on[e[i]]?.(e[i+1],e[i+2]);if(v[0]==3)over()}
   cpu.push(performance.now()-a);const gap=ft[ft.length-1];if(playing&&!pic&&gap>21&&dips.push([+(t/1000).toFixed(2),+gap.toFixed(1),+cpu[cpu.length-1].toFixed(1),+v[30].toFixed(1),+app.scale().toFixed(2),v[12],Math.round(v[8]),v[15]])>400)dips.shift();

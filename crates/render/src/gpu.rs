@@ -57,25 +57,75 @@ pub fn compute(d: &Device, m: &ShaderModule, e: &str, layouts: &[&BindGroupLayou
     d.create_compute_pipeline(&ComputePipelineDescriptor { label: Some(e), layout: Some(&pl), module: m, entry_point: Some(e), compilation_options: Default::default(), cache: None })
 }
 
+/// How long the graphics chip was busy with one frame, read off its own clock: from the start of the first pass (or the end of the frame before,
+/// if that came later) to the end of the last. Browsers say that a frame is done up to half a frame after it was, so that is no measure of load.
+pub struct Meter { set: &'static QuerySet, res: Buffer, read: Vec<(Buffer, std::sync::Arc<std::sync::atomic::AtomicU32>, u32)>, period: f32, n: u32, begun: bool, sent: Option<usize>, last: (u32, u64), pub busy: f32 }
+thread_local! { static METER: std::cell::RefCell<Option<Meter>> = const { std::cell::RefCell::new(None) }; }
+/// Every frame has its own pair of stamps, copied out only frames later: a chip works on several passes at once, and a copy at the end of the
+/// same frame can run before its last stamp is written.
+const PAIRS: u32 = 8;
+const LATER: u32 = 3;
+pub fn meter_start(d: &Device, q: &Queue) {
+    if !d.features().contains(Features::TIMESTAMP_QUERY) { return; }
+    let b = |usage| d.create_buffer(&BufferDescriptor { label: Some("meter"), size: 16, usage, mapped_at_creation: false });
+    let set = Box::leak(Box::new(d.create_query_set(&QuerySetDescriptor { label: Some("meter"), ty: QueryType::Timestamp, count: 2 * PAIRS })));
+    let read = (0..5).map(|_| (b(BufferUsages::COPY_DST | BufferUsages::MAP_READ), Default::default(), 0)).collect();
+    let m = Meter { set, res: b(BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC), read, period: q.get_timestamp_period(), n: 0, begun: false, sent: None, last: (0, 0), busy: 0.0 };
+    METER.with(|x| *x.borrow_mut() = Some(m));
+}
+/// Milliseconds the last measured frame kept the chip busy; 0 until there is one, or if the chip cannot tell.
+pub fn meter_busy() -> f32 { METER.with(|x| x.borrow().as_ref().map_or(0.0, |m| m.busy)) }
+fn meter_begin() {
+    use std::sync::atomic::Ordering::SeqCst;
+    METER.with(|x| if let Some(m) = x.borrow_mut().as_mut() {
+        let mut got: Vec<(u32, [u64; 2])> = vec![];
+        for (b, s, n) in &m.read { if s.load(SeqCst) == 2 { if let Ok(v) = b.slice(..).get_mapped_range() { got.push((*n, bytemuck::pod_read_unaligned(&v))); } b.unmap(); s.store(0, SeqCst); } }
+        got.sort();
+        for (n, [a, z]) in got {
+            // Without the frame just before, there is no telling how much of the time was still spent on that one.
+            if z > a && n == m.last.0 + 1 && z > m.last.1 { let ms = (z - a.max(m.last.1)) as f32 * m.period * 1e-6; if ms < 1000.0 { m.busy = ms; } }
+            m.last = (n, z);
+        }
+        m.n += 1; m.begun = false; m.sent = None;
+    });
+}
+/// The first pass of a frame starts the clock and the one called "final" stops it.
+fn meter_stamp(label: &str) -> Option<(&'static QuerySet, Option<u32>, Option<u32>)> {
+    METER.with(|x| { let mut x = x.borrow_mut(); let m = x.as_mut()?; let i = m.n % PAIRS * 2; if !m.begun { m.begun = true; return Some((m.set, Some(i), None)); } (label == "final").then(|| (m.set, None, Some(i + 1))) })
+}
+fn meter_resolve(e: &mut CommandEncoder) {
+    METER.with(|x| if let Some(m) = x.borrow_mut().as_mut() {
+        if m.n <= LATER { return; }
+        let Some(k) = m.read.iter().position(|r| r.1.load(std::sync::atomic::Ordering::SeqCst) == 0) else { return };
+        let (n, i) = (m.n - LATER, (m.n - LATER) % PAIRS * 2);
+        e.resolve_query_set(m.set, i..i + 2, &m.res, 0); e.copy_buffer_to_buffer(&m.res, 0, &m.read[k].0, 0, 16);
+        m.read[k].2 = n; m.sent = Some(k);
+    });
+}
+fn meter_end() {
+    use std::sync::atomic::Ordering::SeqCst;
+    METER.with(|x| if let Some(m) = x.borrow_mut().as_mut() { if let Some(k) = m.sent.take() { let (b, s, _) = m.read[k].clone(); s.store(1, SeqCst); let t = s.clone(); b.slice(..).map_async(MapMode::Read, move |r| t.store(if r.is_ok() { 2 } else { 0 }, SeqCst)); } });
+}
 /// GPU stopwatch: names every pass and averages its time. Off unless asked for.
-pub struct Prof { set: &'static QuerySet, res: Buffer, read: Buffer, names: Vec<String>, n: u32, live: bool, busy: std::sync::Arc<std::sync::atomic::AtomicU32>, period: f32, sent: Vec<String>, pub sum: std::collections::BTreeMap<String, (f32, u32)>, pub each: Vec<(f32, std::collections::BTreeMap<String, f32>)> }
+pub struct Prof { set: &'static QuerySet, res: Buffer, read: Buffer, names: Vec<String>, n: u32, live: bool, hold: u32, due: bool, busy: std::sync::Arc<std::sync::atomic::AtomicU32>, period: f32, sent: Vec<String>, pub sum: std::collections::BTreeMap<String, (f32, u32)>, pub each: Vec<(f32, std::collections::BTreeMap<String, f32>)> }
 thread_local! { pub static PROF: std::cell::RefCell<Option<Prof>> = const { std::cell::RefCell::new(None) }; }
 const STAMPS: u32 = 128;
 pub fn prof_start(d: &Device, q: &Queue) {
     if !d.features().contains(Features::TIMESTAMP_QUERY) { return; }
     let set = Box::leak(Box::new(d.create_query_set(&QuerySetDescriptor { label: None, ty: QueryType::Timestamp, count: STAMPS })));
     let b = |usage| d.create_buffer(&BufferDescriptor { label: None, size: STAMPS as u64 * 8, usage, mapped_at_creation: false });
-    let p = Prof { set, res: b(BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC), read: b(BufferUsages::COPY_DST | BufferUsages::MAP_READ), names: vec![], n: 0, live: false, busy: Default::default(), period: q.get_timestamp_period(), sent: vec![], sum: Default::default(), each: vec![] };
+    let p = Prof { set, res: b(BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC), read: b(BufferUsages::COPY_DST | BufferUsages::MAP_READ), names: vec![], n: 0, live: false, hold: 0, due: false, busy: Default::default(), period: q.get_timestamp_period(), sent: vec![], sum: Default::default(), each: vec![] };
     PROF.with(|x| *x.borrow_mut() = Some(p));
 }
 /// Start of a frame: collect finished numbers and arm the stopwatch if the read-back buffer is free.
 pub fn prof_begin() {
+    meter_begin();
     use std::sync::atomic::Ordering::SeqCst;
     PROF.with(|x| if let Some(p) = x.borrow_mut().as_mut() {
         if p.busy.load(SeqCst) == 2 {
             if let Ok(v) = p.read.slice(..).get_mapped_range() {
                 let t: &[u64] = bytemuck::cast_slice(&v);
-// Passes overlap on tile-based GPUs, so each is charged only for the time it adds after the ones that ended before it.
+                // Passes overlap on tile-based GPUs, so each is charged only for the time it adds after the ones that ended before it.
                 let mut o: Vec<usize> = (0..p.sent.len()).collect(); o.sort_by_key(|i| t[i * 2 + 1]);
                 let mut one = std::collections::BTreeMap::new();
                 let mut end = t[..p.sent.len() * 2].iter().step_by(2).copied().min().unwrap_or(0);
@@ -85,29 +135,42 @@ pub fn prof_begin() {
             p.read.unmap();
             p.busy.store(0, SeqCst);
         }
-        p.live = p.busy.load(SeqCst) == 0; p.n = 0; p.names.clear();
+        p.live = p.busy.load(SeqCst) == 0 && p.hold == 0; p.n = 0; p.names.clear();
     });
 }
 pub fn prof_on() -> bool { PROF.with(|x| x.borrow().is_some()) }
-fn stamp(label: &str) -> Option<(&'static QuerySet, u32)> {
-    PROF.with(|x| { let mut x = x.borrow_mut(); let p = x.as_mut()?; if !p.live || p.n + 2 > STAMPS { return None; } let i = p.n; p.n += 2; p.names.push(label.into()); Some((p.set, i)) })
+fn stamp(label: &str) -> Option<(&'static QuerySet, Option<u32>, Option<u32>)> {
+    if !prof_on() { return meter_stamp(label); }
+    PROF.with(|x| { let mut x = x.borrow_mut(); let p = x.as_mut()?; if !p.live || p.n + 2 > STAMPS { return None; } let i = p.n; p.n += 2; p.names.push(label.into()); Some((p.set, Some(i), Some(i + 1))) })
 }
-pub fn stamp_r(label: &str) -> Option<RenderPassTimestampWrites<'static>> { stamp(label).map(|(query_set, i)| RenderPassTimestampWrites { query_set, beginning_of_pass_write_index: Some(i), end_of_pass_write_index: Some(i + 1) }) }
-pub fn stamp_c(label: &str) -> Option<ComputePassTimestampWrites<'static>> { stamp(label).map(|(query_set, i)| ComputePassTimestampWrites { query_set, beginning_of_pass_write_index: Some(i), end_of_pass_write_index: Some(i + 1) }) }
-pub fn prof_resolve(e: &mut CommandEncoder) { PROF.with(|x| if let Some(p) = x.borrow_mut().as_mut() { if p.live && p.n > 0 { e.resolve_query_set(p.set, 0..p.n, &p.res, 0); e.copy_buffer_to_buffer(&p.res, 0, &p.read, 0, STAMPS as u64 * 8); } }); }
+pub fn stamp_r(label: &str) -> Option<RenderPassTimestampWrites<'static>> { stamp(label).map(|(query_set, beginning_of_pass_write_index, end_of_pass_write_index)| RenderPassTimestampWrites { query_set, beginning_of_pass_write_index, end_of_pass_write_index }) }
+pub fn stamp_c(label: &str) -> Option<ComputePassTimestampWrites<'static>> { stamp(label).map(|(query_set, beginning_of_pass_write_index, end_of_pass_write_index)| ComputePassTimestampWrites { query_set, beginning_of_pass_write_index, end_of_pass_write_index }) }
+/// The stamps are copied out frames later, for the reason given at `PAIRS`: read at once, the last pass always seemed to cost nothing.
+pub fn prof_resolve(e: &mut CommandEncoder) {
+    if !prof_on() { meter_resolve(e); }
+    PROF.with(|x| if let Some(p) = x.borrow_mut().as_mut() {
+        if p.live && p.n > 0 { p.hold = LATER; p.sent = std::mem::take(&mut p.names); return; }
+        if p.hold == 0 { return; }
+        p.hold -= 1;
+        if p.hold == 0 { e.resolve_query_set(p.set, 0..p.sent.len() as u32 * 2, &p.res, 0); e.copy_buffer_to_buffer(&p.res, 0, &p.read, 0, STAMPS as u64 * 8); p.due = true; }
+    });
+}
 pub fn prof_end() {
+    if !prof_on() { meter_end(); }
     use std::sync::atomic::Ordering::SeqCst;
-    PROF.with(|x| if let Some(p) = x.borrow_mut().as_mut() { if p.live && p.n > 0 { p.busy.store(1, SeqCst); p.sent = std::mem::take(&mut p.names); let b = p.busy.clone(); p.read.slice(..).map_async(MapMode::Read, move |r| b.store(if r.is_ok() { 2 } else { 0 }, SeqCst)); } });
+    PROF.with(|x| if let Some(p) = x.borrow_mut().as_mut() { if std::mem::take(&mut p.due) { p.busy.store(1, SeqCst); let b = p.busy.clone(); p.read.slice(..).map_async(MapMode::Read, move |r| b.store(if r.is_ok() { 2 } else { 0 }, SeqCst)); } });
 }
 /// Average milliseconds per frame for each pass name, slowest first.
 pub fn prof_report() -> String {
     PROF.with(|x| x.borrow().as_ref().map_or(String::new(), |p| {
-        let frames = p.sum.get("final").map_or(1, |f| f.1).max(1) as f32;
-        let mut v: Vec<_> = p.sum.iter().map(|(k, (t, _))| (t / frames, k)).collect();
+        // The first frames paint a whole sky and start up shaders: they say nothing about driving.
+        let calm = &p.each[p.each.len().min(8)..]; let mut sum = std::collections::BTreeMap::new();
+        for (_, o) in calm { for (n, t) in o { *sum.entry(n).or_insert(0.0f32) += t / calm.len() as f32; } }
+        let mut v: Vec<_> = sum.iter().map(|(k, t)| (*t, *k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         format!("gpu {:.2} ms: ", v.iter().map(|x| x.0).sum::<f32>()) + &v.iter().map(|(t, k)| format!("{k} {t:.2}")).collect::<Vec<_>>().join(", ") + &{
             // The slowest tenth of all frames, which is what a player feels.
-            let mut e: Vec<_> = p.each.iter().skip(20).collect(); e.sort_by(|a, b| b.0.total_cmp(&a.0)); let k = (e.len() / 10).max(1).min(e.len()); let mut m = std::collections::BTreeMap::new();
+            let mut e: Vec<_> = p.each.iter().skip(8).collect(); e.sort_by(|a, b| b.0.total_cmp(&a.0)); let k = (e.len() / 10).max(1).min(e.len()); let mut m = std::collections::BTreeMap::new();
             for (_, o) in &e[..k] { for (n, t) in o { *m.entry(n).or_insert(0.0f32) += t / k as f32; } }
             let mut v: Vec<_> = m.into_iter().collect(); v.sort_by(|a, b| b.1.total_cmp(&a.1));
             format!("\nslowest tenth {:.2} ms: ", v.iter().map(|x| x.1).sum::<f32>()) + &v.iter().take(12).map(|(n, t)| format!("{n} {t:.2}")).collect::<Vec<_>>().join(", ")

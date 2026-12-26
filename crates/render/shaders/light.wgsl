@@ -28,23 +28,18 @@ struct Lamp { p: vec4f, c: vec4f }
 @group(0) @binding(19) var t_atmo: texture_2d<f32>;
 @group(0) @binding(20) var t_cloud: texture_2d_array<f32>;
 @group(0) @binding(21) var<storage, read> LT: array<vec2u>; // which lamps reach each tile of the picture
-// The flame boiled down to seven glowing spots per pipe, worked out once per picture: where each is, and the light it gives (packed).
-struct VL { @builtin(position) pos: vec4f, @location(0) @interpolate(flat) f0: vec4u, @location(1) @interpolate(flat) f1: vec4u, @location(2) @interpolate(flat) f2: vec4u, @location(3) @interpolate(flat) f3: vec4u, @location(4) @interpolate(flat) f4: vec4u, @location(5) @interpolate(flat) f5: vec4u, @location(6) @interpolate(flat) f6: vec4u, @location(7) @interpolate(flat) f7: vec4u, @location(8) @interpolate(flat) f8: vec4u, @location(9) @interpolate(flat) f9: vec4u, @location(10) @interpolate(flat) f10: vec4u, @location(11) @interpolate(flat) f11: vec4u, @location(12) @interpolate(flat) f12: vec4u, @location(13) @interpolate(flat) f13: vec4u }
-fn spot(n: i32) -> vec4u {
-  let i = n / 7; let L = F.fire[i * 2].w; if (F.fire_r.z <= 0. || L <= 0.) { return vec4u(0u); } let D = F.fire[i * 2 + 1].xyz; let y = (f32(n % 7) + .5) / 7. * 1.08; let q = fire_mid(i, y); let w = fire_wide(y); let up = normalize(cross(D, vec3f(D.z, .01, -D.x))); let sd = cross(up, D);
-  // The last factor stands for the dense root hiding its own far side and the tip fraying out wide; it is matched to a 256-ray reference.
-  let e = (fire_at(i, q).rgb * 2. + fire_at(i, q + up * w * .75).rgb + fire_at(i, q - up * w * .75).rgb + fire_at(i, q + sd * w * .75).rgb + fire_at(i, q - sd * w * .75).rgb) / 6. * (L * 1.08 / 7. * PI * w * w * mix(.34, 1.05, sat(y)));
-  let g = max(e.r, max(e.g, e.b)); let c = e / max(g, 1e-6); return vec4u(bitcast<vec3u>(q), pack4x8unorm(vec4f(sqrt(c), sqrt(sat(g / 16.)))));
-}
-@vertex fn vs(@builtin(vertex_index) i: u32) -> VL { return VL(vec4f(f32((i << 1u) & 2u) * 2. - 1., 1. - f32(i & 2u) * 2., 0., 1.), spot(0), spot(1), spot(2), spot(3), spot(4), spot(5), spot(6), spot(7), spot(8), spot(9), spot(10), spot(11), spot(12), spot(13)); }
-var<private> SP: array<vec4u, 14>;
+@group(0) @binding(23) var<storage, read> SP: array<vec4u>; // the flame boiled down to glowing spots, see flame.wgsl
+struct VL { @builtin(position) pos: vec4f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> VL { return VL(vec4f(f32((i << 1u) & 2u) * 2. - 1., 1. - f32(i & 2u) * 2., 0., 1.)); }
 @group(0) @binding(22) var<storage, read> SE: array<u32>; // where shadows have edges
 var<private> edge: u32 = 3u;
+@group(0) @binding(25) var t_damp: texture_2d<f32>; // reflections on damp road, shared among neighbours
+@group(0) @binding(24) var t_half: texture_2d<f32>; // depth of every second pixel
 fn wpos(uv: vec2f, z: f32) -> vec3f { let q = F.inv_vp * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), z, 1.); return q.xyz / q.w; }
 // Percentage-closer soft shadows: contact stays crisp, long evening shadows melt with distance.
 // `out` is what to assume beyond the last map: open ground is lit, foliage mostly shades itself.
 fn shadow(p: vec3f, n: vec3f, j: f32, out: f32) -> f32 {
-  let q2 = F.shadow[2] * vec4f(p, 1.); let ed = max(max(abs(q2.x), abs(q2.y)), abs(q2.z * 2. - 1.)); let lose = smoothstep(.72, .95, ed); if (lose >= 1.) { return out; } return mix(shadow_in(p, n, j), out, lose);
+  let q2 = F.shadow[2] * vec4f(p, 1.); let e2 = abs(q2.xy - vec2f(F.sky_b.w, F.small.w)); let ed = max(max(e2.x, e2.y), abs(q2.z * 2. - 1.)); let lose = smoothstep(.66, .88, ed); /* the map stays put for a while, its soft edge does not */ if (lose >= 1.) { return out; } return mix(shadow_in(p, n, j), out, lose);
 }
 // Bodywork curves away from a low sun, so a wide kernel would catch the car's own shape: it gets a tight one.
 var<private> snug: bool = false;
@@ -78,19 +73,23 @@ fn contact(p: vec3f, n: vec3f, dist: f32, nv: f32, j: f32) -> f32 {
   for (var i = 0; i < N; i++) { let k = (f32(i) + .2 + j * .8) / f32(N); let s = mix(sa, sb, k); if (any(s.xy <= vec2f(0.)) || any(s.xy >= vec2f(1.))) { return 1.; } let z = textureLoad(t_depth, vec2i(s.xy * F.res.xy), 0); let d = 1. / s.z - F.cloud_dark.w / max(z, 1e-6); if (d > bi && d < .10 + dist * .022) { return smoothstep(.55, 1., k); } } return 1.;
 }
 // Half-resolution buffers read back at full size without bleeding across edges.
-struct Half { i: vec2i, w: vec4f }
+struct Half { i: vec2i, w: vec4f, uv: vec2f, flat_: bool }
 const STONE = .30; const SPREAD = .07; // how far stones lean, and how far that may carry a reflection (share of the picture height)
-fn half_at(uv: vec2f, z: f32) -> Half { let sz = vec2f(textureDimensions(t_ao)); let q = uv * F.res.xy * .5 - .25; let i = vec2i(floor(q)); let f = q - floor(q); var w = vec4f((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y); let m = vec2i(F.res.xy) - 1; for (var k = 0; k < 4; k++) { let zz = textureLoad(t_depth, clamp((i + vec2i(k & 1, k >> 1u)) * 2, vec2i(0), m), 0); w[k] = (w[k] + .001) / (.004 + abs(zz / max(z, 1e-7) - 1.)); } return Half(i, w / (w.x + w.y + w.z + w.w)); }
-fn gather(t: texture_2d<f32>, h: Half) -> vec4f { let m = vec2i(textureDimensions(t)) - 1; var c = vec4f(0.); for (var k = 0; k < 4; k++) { c += textureLoad(t, clamp(h.i + vec2i(k & 1, k >> 1u), vec2i(0), m), 0) * h.w[k]; } return c; }
+fn half_at(uv: vec2f, z: f32) -> Half { let q = (uv * F.res.xy - F.small.z) * F.small.y - .5; let i = vec2i(floor(q)); let f = q - floor(q); let m = vec2i(textureDimensions(t_half)) - 1; var d: vec4f; for (var k = 0; k < 4; k++) { d[k] = textureLoad(t_half, clamp(i + vec2i(k & 1, k >> 1u), vec2i(0), m), 0).r; } d = abs(d / max(z, 1e-7) - 1.);
+  // One surface all round, as nearly everywhere: the chip blends the four by itself. Only edges are weighed by hand.
+  if (max(max(d.x, d.y), max(d.z, d.w)) < .02) { return Half(i, vec4f(0.), (q + .5) / vec2f(m + 1), true); }
+  var w = vec4f((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y); w = (w + .001) / (.004 + d); return Half(i, w / (w.x + w.y + w.z + w.w), vec2f(0.), false); }
+fn gather(t: texture_2d<f32>, h: Half) -> vec4f { if (h.flat_) { return textureSampleLevel(t, s_lin, h.uv, 0.); } let m = vec2i(textureDimensions(t)) - 1; var c = vec4f(0.); for (var k = 0; k < 4; k++) { c += textureLoad(t, clamp(h.i + vec2i(k & 1, k >> 1u), vec2i(0), m), 0) * h.w[k]; } return c; }
 // Air between the eye and the land: clear air scatters blue out of the view and haze lies low, so every ridge pales in its own colour.
 fn aerial(c: vec3f, p: vec3f, dist: f32) -> vec3f { let len = max(dist - 420., 0.); if (len <= 0.) { return c; } let d = (p - F.cam.xyz) / dist; let hy = (p.y - F.cam.y) * .010; let hf = select((1. - exp(-hy)) / hy, 1., abs(hy) < .001); let be = F.weather.z * .30 * clamp(hf, .12, 1.6) * vec3f(.86, 1., 1.16) + vec3f(.9, 2.1, 5.2) * 1.1e-5; let tr = exp(-be * len); let hd = normalize(vec3f(d.x, max(d.y, .035), d.z)); return c * tr + textureSampleLevel(t_pano, s_rep, pano_uv(hd), 3.).rgb * (1. - tr); }
 fn env(d: vec3f, r: f32, s: Sh, car: f32) -> vec3f { // sky where probes see sky, bounced light where they do not
   var c = textureSampleLevel(t_pano, s_rep, pano_uv(d), r * 6.5).rgb; let gi = sh_irr(s, d) / PI; let ref_ = max(lum(sky_irr(d)) / PI, .004); let v = mix(1., smoothstep(.12, .75, lum(gi) / ref_), s.w); c = mix(gi, c, v); if (d.y < 0.) { c = mix(c, gi, smoothstep(0., -.35, d.y) * s.w); }
   if (car > 0.) { let q = textureSampleLevel(t_cube, s_lin, d, r * 6. + log2(f32(textureDimensions(t_cube).x) / 128.)); c = mix(c, q.rgb, car); } return c;
 }
+/// Where nothing stands in front of the sky.
+@fragment fn fs_sky(v_: VL) -> @location(0) vec4f { let pos = v_.pos; let uv = pos.xy * F.res.zw; let fog = textureSampleLevel(t_fog, s_lin, uv, 0.); let d = normalize(wpos(uv, .0001) - F.cam.xyz); let jj = ign(pos.xy, F.origin.w); CJ = (vec2f(jj, fract(jj * 7.77 + .3)) - .5) * 2.4 / vec2f(textureDimensions(t_cloud)); var c = sky(d); let m = dot(d, F.sun.xyz); let tq = select(1., cloud_tex(d).z, d.y > 0.); let rim = mix(.999945, .99982, F.glow.w); let q = smoothstep(rim, rim + (1. - rim) * .30, m) * F.sun.w * tq * tq * smoothstep(-.004, .002, d.y); c += F.glow.rgb * q; return vec4f(c * mix(1., fog.a, .35) + fog.rgb * .45, 1.); }
 @fragment fn fs(v_: VL) -> @location(0) vec4f { let pos = v_.pos; var seen = 0.;
   let t = vec2i(pos.xy); let uv = pos.xy * F.res.zw; let z = textureLoad(t_depth, t, 0); 
-  if (z <= 0.) { let fog = textureSampleLevel(t_fog, s_lin, uv, 0.); let d = normalize(wpos(uv, .0001) - F.cam.xyz); let jj = ign(pos.xy, F.origin.w); CJ = (vec2f(jj, fract(jj * 7.77 + .3)) - .5) * 2.4 / vec2f(textureDimensions(t_cloud)); var c = sky(d); let m = dot(d, F.sun.xyz); let tq = select(1., cloud_tex(d).z, d.y > 0.); let rim = mix(.999945, .99982, F.glow.w); let q = smoothstep(rim, rim + (1. - rim) * .30, m) * F.sun.w * tq * tq * smoothstep(-.004, .002, d.y); c += F.glow.rgb * q; return vec4f(c * mix(1., fog.a, .35) + fog.rgb * .45, 1.); }
   let A = textureLoad(t_a, t, 0); let N4 = textureLoad(t_n, t, 0); let M = textureLoad(t_m, t, 0); let id = u32(M.w * 255. + .5); let fin = id == 4u || id == 11u; var nq = N4.xy; if (fin) { let f = N4.z * 1023. + .5; let h = floor(f / 32.); nq = (floor(nq * 1023. + .5) + (vec2f(h, floor(f - h * 32.)) + .5) / 32.) / 1023.; } let flat_ = oct_dec(nq); var n = flat_; var lean = vec3f(0.); if (id == 1u) { lean = vec3f(round(N4.z * 1023.) - 512., 0., round(M.z * 255.) - 128.) / vec3f(511., 1., 127.); n = normalize(n + lean * STONE); } var al = A.rgb * A.rgb; let r = clamp(M.x, .035, 1.); let me = select(M.y, 0., id == 1u || id == 6u || id == 11u); if (id == 6u) { al = mix(DEEP, al, A.a); } let p = wpos(uv, z); let V0 = F.cam.xyz - p; let dist = length(V0); let V = V0 / dist; let nv = abs(dot(n, V)) + 1e-3; let j = ign(pos.xy, F.origin.w); let tr = select(N4.z, 0., fin || id == 1u);
   let hv = half_at(uv, z); let fog = gather(t_fog, hv); let aob = gather(t_ao, hv); var ao = min(aob.a, 1.) * select(A.a, 1., id == 6u);
   var tread = 1.; // where a tyre sits on the road no light of any kind gets in
@@ -101,7 +100,7 @@ fn env(d: vec3f, r: f32, s: Sh, car: f32) -> vec3f { // sky where probes see sky
   let mir = select(0., sat(M.y * 1.6), id == 1u && F.counts.y > 0.);
   let f0 = mix(vec3f(select(select(.04, .021, id == 6u), mix(.04, .02, M.y), id == 1u)), al, me); let df = al * (1. - me); let a = r * r; let ab = env_ab(r, nv); let eb = f0 * ab.x + ab.y; let ms_ = 1. + f0 * (1. / max(ab.x + ab.y, .25) - 1.); let kd = 1. - max(eb.x, max(eb.y, eb.z)); let sh = sh_at(p, n); var c = vec3f(0.);
   // key light
-  let l = F.light.xyz; let nl = dot(n, l); snug = id == 4u; edge = SE[u32(t.y) / 8u * shade_w(F.res.x) + u32(t.x) / 8u]; var s = 0.; if (nl > 0. || tr > 0.) { s = shadow(p, n, j, select(1., .30, tr > 0.)); if (max(abs(dpdxFine(dist)), abs(dpdyFine(dist))) < .02 + dist * .012) { let o = vec2f(vec2u(pos.xy) & vec2u(1u)) - .5; s -= dpdxFine(s) * o.x; s -= dpdyFine(s) * o.y; s = sat(s); } if (s > 0. && F.cloudp.w > 0.) { s *= cloud_shade(p, dist); } if (s > .02 && id != 4u && nl > 0. && dist < 110. && (tr <= 0. || dist < 24.)) { s *= mix(contact(p, n, dist, nv, fract(j * 3.7 + .21)), 1., max(smoothstep(70., 110., dist) + tr * .4, smoothstep(.22, .04, nl))); } }
+  let l = F.light.xyz; let nl = dot(n, l); snug = id == 4u; { let e = vec2u(vec2f(t) * F.small.y) / 4u; edge = SE[e.y * shade_w(textureDimensions(t_half).x) + e.x]; } var s = 0.; if (nl > 0. || tr > 0.) { s = shadow(p, n, j, select(1., .30, tr > 0.)); if (max(abs(dpdxFine(dist)), abs(dpdyFine(dist))) < .02 + dist * .012) { let o = vec2f(vec2u(pos.xy) & vec2u(1u)) - .5; s -= dpdxFine(s) * o.x; s -= dpdyFine(s) * o.y; s = sat(s); } if (s > 0. && F.cloudp.w > 0.) { s *= cloud_shade(p, dist); } if (s > .02 && id != 4u && nl > 0. && dist < 110. && (tr <= 0. || dist < 24.)) { s *= mix(contact(p, n, dist, nv, fract(j * 3.7 + .21)), 1., max(smoothstep(70., 110., dist) + tr * .4, smoothstep(.22, .04, nl))); } }
   // distant clouds and the horizon take the edge off
   c += F.light_col.rgb * s * (df / PI * sat(nl) * (1. - tr * .3) * burley(sat(nl), nv, sat(dot(l, normalize(l + V))), r)); let leaf = select(1., .3, tr > 0.); let sp = spec(n, V, l, f0, max(a, .012)) * ms_ * leaf; { let q = F.light_col.rgb * s * min(sp, vec3f(60.)); c += q; seen = lum(q); }
   if (tr > 0.) { let far = 1. - .88 * smoothstep(50., 170., dist); let bk = pow(sat(dot(-V, l)), 3.); c += F.light_col.rgb * s * df * vec3f(1.15, 1., .55) * tr * (.16 * sat(-nl * .6 + .5) + .85 * bk) * far; }
@@ -111,22 +110,22 @@ fn env(d: vec3f, r: f32, s: Sh, car: f32) -> vec3f { // sky where probes see sky
   var gi = vec3f(0.); if (sh.w < 1.) { gi = sky_irr(n) * (1. - sh.w); } if (sh.w > 0.) { gi += sh_irr(sh, n) * sh.w; } let ms = vec3f(1.) + (al * .55) * (1. - ao); c += kd * df / PI * gi * pow(vec3f(ao), 1. / ms) + df * aob.rgb * .9; if (tr > 0.) { c += df / PI * (sh_irr(sh, -n) * .55 + sh_irr(sh, vec3f(0., 1., 0.)) * .45) * tr * 1.1 * sqrt(ao) + df / PI * sky_irr(vec3f(n.x, abs(n.y) + .5, n.z)) * tr * .30 * sqrt(ao); }
   // lamps and neon
   let tl = fine_at(uv); for (var h = 0u; h < 2u; h++) { var bits = LT[tl][h]; while (bits != 0u) { let i = h * 32u + firstTrailingBit(bits); bits &= bits - 1u; let d = L[i].p.xyz - p; let r2 = dot(d, d); let R = L[i].p.w; if (r2 > R * R) { continue; } let q = sqrt(r2); let ld = d / q; let kd_ = L[i].c.w; let at = sq(sat(1. - sq(r2 / (R * R)))) / (r2 + .35) * select(1., smoothstep(-.10, .30, ld.y), kd_ == 1.25); let dn = sat(dot(n, ld)); if (dn <= 0. && tr <= 0.) { continue; } c += L[i].c.rgb * at * select(mix(1., under, smoothstep(.30, .80, ld.y)), under, kd_ == 1.25) * (df / PI * mix(dn, dn * .6 + .3, tr) + lamp_spec(n, V, ld, f0, max(a, .05), .9 * select(1. - mir * min(kd_, 1.), smoothstep(.52, .66, r), kd_ > 1.5))); } }
-  let fq = F.fire[0].xyz - p; let fd = dot(fq, fq); if (F.fire_r.z > 0. && fd < 400. && r < .66 && tr <= 0.) { SP = array<vec4u, 14>(v_.f0, v_.f1, v_.f2, v_.f3, v_.f4, v_.f5, v_.f6, v_.f7, v_.f8, v_.f9, v_.f10, v_.f11, v_.f12, v_.f13); c += fire_seen(p, n, V, f0, eb, a, j) * smoothstep(.66, .52, r) * smoothstep(400., 200., fd); }
+  let fq = F.fire[0].xyz - p; let fd = dot(fq, fq); if (FIRE && fd < 400. && r < .66 && tr <= 0.) { c += fire_seen(p, n, V, f0, eb, a, j) * smoothstep(.66, .52, r) * smoothstep(400., 200., fd); }
   // headlights: twin beams with a flat cut-off, plus tail-light spill, which leaves the lamps mostly level and so fades in softly on the road
   if (F.car_fwd.w > .01) { let rt = vec3f(-F.car_fwd.z, 0., F.car_fwd.x); for (var k = 0; k < 2; k++) { let o = F.car.xyz + F.car_fwd.xyz * 2.0 + rt * select(-.56, .56, k == 1) + vec3f(0., .72, 0.); let d = o - p; let q = length(d); let ld = d / q; let e = -ld; let fw = dot(e, F.car_fwd.xyz); let si = dot(e, rt); let ve = e.y; let b = smoothstep(.62, .97, fw) * smoothstep(.055, -.015, ve) + .06 * smoothstep(.3, .9, fw); if (b <= 0.) { continue; } c += vec3f(1., .86, .66) * F.car_fwd.w * b * 95. / (q * q * .55 + 7.) * (df / PI * sat(dot(n, ld)) * 1.6 + spec(n, V, ld, f0, max(a, .04))); } }
   for (var k = 0; k < 2 && F.car_up.w < .5; k++) { let o = F.car.xyz - F.car_fwd.xyz * 2.35 + vec3f(-F.car_fwd.z, 0., F.car_fwd.x) * select(-.56, .56, k == 1) + vec3f(0., .74, 0.); let d = o - p; let q2 = dot(d, d); if (q2 < 80. && id != 4u) { let ld = d / sqrt(q2); let co = dot(ld, F.car_fwd.xyz); if (co <= 0.) { continue; } let b = co * co; c += vec3f(.5, .025, .0075) * (.6 + 3.4 * F.car.w) * (.15 + F.weather.w) * b * sq(sat(1. - q2 / 80.)) / (q2 + 1.6) * (df * sat(dot(n, ld)) + spec(n, V, ld, f0, max(a, .06)) * 2. * (1. - mir)); } }
   // reflections
   // where the traced reflection is complete, the surroundings behind it are never looked up
-  let R = reflect(-V, n); let isc = f32(id == 4u || id == 11u || id == 14u); var rr: vec4f; var tb = t;
+  let R = reflect(-V, n); let isc = f32(id == 4u || id == 11u || id == 14u); var rr: vec4f; var tb = t; var hr = hv;
   // Every stone shows a slightly different part of the street than the flat road around it: look the reflection up where the road would show the same.
   if (id == 1u && dot(lean, lean) > 1e-5) {
-    let q1 = wpos(uv + vec2f(0., 1.) * F.res.zw, z); let per = max(length(normalize(q1 - F.cam.xyz) + V), 1e-6); let vh = normalize(V - flat_ * dot(V, flat_) + 1e-6); let sh_ = cross(flat_, vh); let a4 = F.vp * vec4f(p, 1.); let b4 = F.vp * vec4f(p + flat_ * dist * .02, 1.); let up = normalize((b4.xy / b4.w - a4.xy / a4.w) * vec2f(F.res.x, -F.res.y) + vec2f(0., -1e-5)); let sd = vec2f(-up.y, up.x);
+    let q1 = wpos(uv + vec2f(0., 1.) * F.res.zw, z); let per = max(length(normalize(q1 - F.cam.xyz) + V), 1e-6); let vh = normalize(V - flat_ * dot(V, flat_) + 1e-6); let sh_ = cross(flat_, vh); let b4 = F.vp * vec4f(p + flat_ * dist * .02, 1.); let up = normalize((b4.xy / b4.w - (uv * vec2f(2., -2.) + vec2f(-1., 1.))) * vec2f(F.res.x, -F.res.y) + vec2f(0., -1e-5)); let sd = vec2f(-up.y, up.x);
     var o = (-up * dot(lean, vh) + sd * dot(lean, sh_) * max(sat(dot(flat_, V)), .12)) * 2. * STONE / per; let L = F.res.y * SPREAD; o *= L / (L + length(o)); let mx = vec2i(F.res.xy) - 1;
     for (var k = 0; k < 3; k++) { let q = clamp(t + vec2i(o), vec2i(0), mx); let m_ = textureLoad(t_m, q, 0); if (u32(m_.w * 255. + .5) == 1u && abs(m_.x - M.x) < .12) { tb = q; break; } o *= .4; }
-    let zb = textureLoad(t_depth, tb, 0); rr = gather(t_ssr, half_at((vec2f(tb) + .5) * F.res.zw, zb));
+    let zb = textureLoad(t_depth, tb, 0); hr = half_at((vec2f(tb) + .5) * F.res.zw, zb); rr = gather(t_ssr, hr);
   } else { rr = gather(t_ssr, hv); }
-  // Damp asphalt scatters its reflections widely, so each spot was only sparsely sampled: share what the neighbours found. Puddles stay sharp mirrors.
-  if (id == 1u && M.x > .09) { let hq = vec2i(vec2f(tb) * .5); let hs = vec2i(textureDimensions(t_ssr)) - 1; var sm = rr; var sw = 1.; for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let q = clamp(hq + vec2i(x, y) * 2, vec2i(0), hs); let nm = textureLoad(t_m, min(q * 2, vec2i(F.res.xy) - 1), 0); let w = select(0., smoothstep(.10, .02, abs(nm.x - M.x)), u32(nm.w * 255. + .5) == 1u); let e = textureLoad(t_ssr, q, 0); let k = w / (1. + lum(e.rgb)); sm += e * k; sw += k; } } rr = mix(rr, sm / sw, smoothstep(.09, .15, M.x)); }
+  // Damp asphalt scatters its reflections widely, see damp.wgsl. Puddles stay sharp mirrors.
+  if (id == 1u && M.x > .09) { rr = mix(rr, gather(t_damp, hr), smoothstep(.09, .15, M.x)); }
   var ev = rr.rgb; var coat = vec3f(0.); let dRx = dpdx(R); let dRy = dpdy(R);
   if (F.counts.y > 0. && (id == 4u || id == 11u)) { coat = polish(p, R, min(sqrt(max(dot(dRx, dRx), dot(dRy, dRy))), .2)); }
   if (id == 11u && F.counts.y > 0.) { ev = coat; } else if (rr.a < .996) { ev += env(R, r, sh, isc * F.counts.y) * (1. - rr.a); }
