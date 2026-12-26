@@ -60,11 +60,10 @@ impl Garage {
         if i >= N || i == self.car { return; }
         self.car = i;
         self.idle = 0.0;
-        // Never walk through a car: go round by the nose, or by the tail if that is where we stand.
-        let side = if self.now[0].cos() < -0.55 { std::f32::consts::PI - 0.62 } else { MEET[0] };
+        // Never walk through a car: go round by the nose. From behind, the next car in the menu would be the one on the other side.
         let turn = (self.now[0] / std::f32::consts::TAU).round() * std::f32::consts::TAU;
         let sg = if wrap_angle(self.now[0]) < 0.0 { -1.0 } else { 1.0 };
-        self.want = [turn + sg * side, MEET[1], MEET[2]];
+        self.want = [turn + sg * MEET[0], MEET[1], MEET[2]];
         self.blip = 0.0;
     }
     /// Put the camera somewhere at once: angle, height angle, distance.
@@ -85,7 +84,7 @@ impl Garage {
     pub fn centre(&self) -> Vec3 { spot(self.at) }
     /// How strongly a lamp in the hall burns.
     pub fn lamp(&self, p: Vec3) -> f32 {
-        let i = (p.z - spot(0.0).z) / BAY;
+        let i = (spot(0.0).z - p.z) / BAY;
         self.up(i.round().clamp(0.0, N as f32 - 1.0) as usize)
     }
     fn up(&self, i: usize) -> f32 { 0.12 + 0.88 * smooth(0.0, 1.0, self.lit[i]) }
@@ -102,8 +101,8 @@ impl Garage {
         self.want[0] += dt * 0.12 * smooth(2.0, 5.0, self.idle);
         let near = |a: &mut f32, b: f32, k: f32| *a = damp(*a, b, k, dt);
         for (i, k) in [(0, 4.2), (1, 4.2), (2, 3.4)] { near(&mut self.now[i], self.want[i], k); }
-        // Towards the next bay on a spring, but only once the camera has come round clear of the cars.
-        let clear = smooth(1.9, 3.1, (self.now[0].cos() * self.now[2]).abs());
+        // Towards the next bay on a spring, but only once the camera has come round clear of the cars, in front of them.
+        let clear = smooth(1.9, 3.1, self.now[0].cos() * self.now[2]);
         let (gap, w) = (self.car as f32 - self.at, 3.6);
         self.at_v += (gap * w * w - self.at_v * 2.0 * w) * dt;
         self.at += self.at_v * dt * clear;
@@ -174,7 +173,7 @@ fn furniture() -> Vec<Thing> {
         if k + 1 == n { o.push(("wheel2", p * Mat4::from_rotation_x(FRAC_PI_2), W, rims[n % 3], 0.0)); } else { o.push(("g_tyre", p, W, W, 0.0)); }
     };
     for i in 0..N {
-        let z = spot(i as f32).z;
+        let z = spot((N - 1 - i) as f32).z;
         match i % 3 {
             0 => { o.push(("g_bench", wall(z - 0.9), W, W, 1.0)); o.push(("g_chest", wall(z + 1.55), W, W, 0.0)); pile(&mut o, 0.45, z + 2.9, 4); }
             1 => { rack(&mut o, z + 1.2); o.push(("g_jack", wall(z - 1.6) * Mat4::from_translation(vec3(0.9, 0.0, 0.0)) * Mat4::from_rotation_y(0.7), W, W, 0.0)); pile(&mut o, 0.5, z - 2.8, 3); }
@@ -184,4 +183,33 @@ fn furniture() -> Vec<Thing> {
     for (x, z, a) in [(1.0f32, -HALF + 0.7, 0.3f32), (1.5, -HALF + 0.75, 1.0), (0.9, HALF - 0.8, 0.0)] { o.push(("cone", Mat4::from_translation(vec3(BACK + x, FLOOR, z)) * Mat4::from_rotation_y(a), W, W, 0.25)); }
     let _ = PI;
     o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use afterglow_core::track::Region;
+
+    /// The next car in the menu comes in from the right and the one before it from the left, wherever the camera stood.
+    #[test]
+    fn walks_the_way_the_arrow_points() {
+        let g = Game::attract(1, Region::Coast);
+        for from in [0.66f32, -0.66, 1.6, -1.6, 2.6, 3.14, 4.0, 6.9, -9.0] {
+            for (a, b) in [(2usize, 3usize), (3, 2), (0, 1), (5, 4)] {
+                let mut h = Garage::new(&g, CARS, a);
+                (h.now[0], h.want[0]) = (from, from);
+                h.show(b);
+                let (mut cam, mut last) = (Camera::default(), h.centre());
+                for _ in 0..600 {
+                    h.tick(1.0 / 60.0);
+                    h.frame(&mut cam, 1.6);
+                    let (step, view) = (h.centre() - last, cam.look - cam.pos);
+                    last = h.centre();
+                    let right = view.cross(Vec3::Y).normalize().dot(step);
+                    if step.length() > 0.02 { assert!(right * (b as f32 - a as f32) > 0.0, "from {from}, car {a} to {b}: moved {right}"); }
+                }
+                assert!((h.centre() - spot(b as f32)).length() < 0.05, "from {from}: did not reach car {b}");
+            }
+        }
+    }
 }
