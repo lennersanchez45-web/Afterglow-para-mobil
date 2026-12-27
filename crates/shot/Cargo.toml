@@ -2,6 +2,7 @@
 name = "afterglow-shot"
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 description = "Headless capture: plays the game with the autopilot and writes stills or video."
 
 [dependencies]
