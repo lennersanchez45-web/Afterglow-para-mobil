@@ -105,6 +105,18 @@ Causes found and fixed, all in `post.wgsl` unless noted:
   Plans in `tools/runs/trailer`, lettering in `titles` there. The music comes from `target/release/score` (energy per bar). `target/release/bores 40 1300` lists roads with a tunnel.
 - Film cameras of the recorder: `CAM=rig:|body:|drone:|post:` (see `crates/render/src/film.rs`), `SLOW=a>b`, `HALL=` and `LIT=` for the garage, `QUIET=1` car sound only, `KEEPWAV=1`.
 
+- Second trailer, 26 Dec (clip 26, 49 bars, 66 s): `tools/trailer2.py`, same commands plus `ui draft|4k [garage replay photo]` (films the real page through `tools/pagecam/scenes.mjs`: one at a time and nothing else
+  running, game on 8123; two windowless Chromes at once stall) and `words draft` (captions, `tools/pagecam/letters.mjs`). New kinds of shot: `view:0..3` (the player's own view with meters), `page:`, `photo:` (finished photos
+  `WORK/photos/p0..3.jpg`, made with `trailer2.py prints 4k` while `recv.py` listens), `strike` in the last field for lightning. Plans and lettering in `tools/runs/trailer2`. `cut` needs a Python with numpy (Blender's).
+- Its second cut (clip 28) after the user's notes. Close shots were soft: the driving lens blurred everything nearer than 3.6 m, the car too. `drive_c` in `post.wgsl` now starts in front of the car's nearest
+  corner, and a film camera beside or near the car gets no speed streaks (`rush` in `Stage::tick`). `Renderer.film` (recorder only) takes 40 samples for soft shadows: their edge was grainy on paint.
+  Cameras: more chase and high ones, only a few low; `seat:0..3` films the player's view without meters.
+- Third cut (clip 29, 53 bars, 72 s): new intro of 8 bars in place of the bridge, `INTRO` and `orbit()` in `trailer2.py`. One camera bolted to Nocturne (`body:`) goes once around it, from the nose through the neon gate in
+  slow motion to the tail lights, while the world changes on the beat; nitro, then the name over the neon street. All later shots keep their old bar numbers in the list, `LATE=4` moves them. The intro has its own
+  stretch of the score (`INTRO_MUSIC`, joined on the bar line in `score()`), so the name falls on the drop, plus two deep hits. Captions take a fourth value: how far above the middle they stand.
+- Raw run with Nocturne (clip 27, 83 s, one take): plan `tools/runs/coast-31-nocturne.plan`, `EVENTS=1 HUD=both ... coast 4 83 3840x2160 31 - - 5`.
+- Seen at 4K, open: on Nocturne the groove between front bumper and wing has a small jagged edge (left front, garage view), in the model itself.
+
 ## Camera views, replay and Photo Mode, 25 Dec (stills 86-93, clip 25)
 - Views: C or Settings -> Camera (Chase, Low, High, Bonnet; stored as `gfx.v`), `Seat` in `crates/render/src/look.rs`, page method `seat`.
 - Replay: every run is a `Tape` (`crates/core/src/replay.rs`: start values and one input per 1/120 s) and is driven again exactly. `show.rs` picks the best takes (`reel`), `film.rs`

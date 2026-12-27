@@ -45,12 +45,14 @@ fn shadow(p: vec3f, n: vec3f, j: f32, out: f32) -> f32 {
 var<private> snug: bool = false;
 /// One golden angle further round.
 fn turn(d: vec2f) -> vec2f { return vec2f(-.737369 * d.x - .675490 * d.y, .675490 * d.x - .737369 * d.y); }
+/// Films are looked at frame by frame on big screens: the soft edge of a shadow takes several times the samples there.
+fn unhurried() -> bool { return fract(F.jitter.w) > .1; }
 fn shadow_in(p: vec3f, n: vec3f, j: f32) -> f32 {
   if (edge == 1u) { return 1.; } if (edge == 2u) { return 0.; }
   for (var c = 0; c < 3; c++) {
     let ts = array<f32, 3>(.018, .055, .20)[c]; let q = F.shadow[c] * vec4f(p + n * ts * (1.2 + 2.2 * (1. - sat(dot(n, F.light.xyz)))), 1.); let uv = q.xy * vec2f(.5, -.5) + .5; let mar = .02 + .03 * j; if (any(uv < vec2f(mar)) || any(uv > vec2f(1. - mar)) || q.z > .985 || q.z < .01) { continue; }
-    let sz = f32(textureDimensions(t_shadow).x); let wr = array<f32, 3>(1., .34, .10)[c]; var blk = 0.; var bn = 0.; var dr = vec2f(cos(j * 2. * PI), sin(j * 2. * PI)); for (var i = 0; i < 4; i++) { let o = dr * sqrt((f32(i) + .5) / 4.) * wr * .030; dr = turn(dr); let d = textureLoad(t_shadow, vec2i((uv + o) * sz), c, 0); if (d > q.z + .0006) { blk += d; bn += 1.; } }
-    if (bn < .5) { return 1.; } let gap = (blk / bn - q.z); var pr = clamp(gap * F.light.w, 1.1 / sz, .022 * wr + 1.2 / sz); let N = select(select(select(8, 14, c == 0), 5, bn > 3.5), 5, F.light_col.w < .5); if (snug) { pr = min(pr, .0022); } let j2 = fract(j * 5.83 + .37); var s = 0.; dr = vec2f(cos(j2 * 2. * PI), sin(j2 * 2. * PI)) * pr / sqrt(f32(N)); for (var i = 0; i < N; i++) { s += textureSampleCompareLevel(t_shadow, s_cmp, uv + dr * sqrt(f32(i) + .5), c, q.z + .0004); dr = turn(dr); } return s / f32(N);
+    let sz = f32(textureDimensions(t_shadow).x); let wr = array<f32, 3>(1., .34, .10)[c]; var blk = 0.; var bn = 0.; var dr = vec2f(cos(j * 2. * PI), sin(j * 2. * PI)); let S = select(4, 20, unhurried()); for (var i = 0; i < S; i++) { let o = dr * sqrt((f32(i) + .5) / f32(S)) * wr * .030; dr = turn(dr); let d = textureLoad(t_shadow, vec2i((uv + o) * sz), c, 0); if (d > q.z + .0006) { blk += d; bn += 1.; } }
+    if (bn < .5) { return 1.; } let gap = (blk / bn - q.z); var pr = clamp(gap * F.light.w, 1.1 / sz, .022 * wr + 1.2 / sz); let N = select(select(select(select(8, 14, c == 0), 5, bn > 3.5), 5, F.light_col.w < .5), 40, unhurried()); if (snug) { pr = min(pr, .0022); } let j2 = fract(j * 5.83 + .37); var s = 0.; dr = vec2f(cos(j2 * 2. * PI), sin(j2 * 2. * PI)) * pr / sqrt(f32(N)); for (var i = 0; i < N; i++) { s += textureSampleCompareLevel(t_shadow, s_cmp, uv + dr * sqrt(f32(i) + .5), c, q.z + .0004); dr = turn(dr); } return s / f32(N);
   }
   return 1.;
 }
