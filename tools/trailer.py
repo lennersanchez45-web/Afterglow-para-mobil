@@ -49,8 +49,11 @@ SHOTS=[
  (40,'alba',21.0,.3,'rig:180,0.75,4.6>6.6,52>64',''),
  (41,'nocp',18.2,.24,'drone:181,1.2>2.2,6.2>11,42,1.9>3.6','0.8>0.35'),
 ]
-END=45
-CAPTIONS=[(5.5,3.0,'t_1'),(17,2.0,'t_2'),(27.25,3.0,'t_3')]; TITLE=41
+END=45;PLANS='tools/runs/trailer';AREA='0';SEED='11'
+# loudness of the music and of the cars under it, bar by bar
+LIFT=([1,4.6,5,24.96,25.3,28.7,29,40.97,41.1,45],[2.0,2.0,1.25,1,2.1,2.1,1.25,1,2.0,2.0])
+LEVEL=([1,3,4.9,5,8.95,9,24.9,25,28.9,29,32.9,33,40.9,41,42.5],[.95,.8,.8,.85,.85,.50,.50,.95,.8,.7,.7,.50,.55,.5,.0])
+CAPTIONS=[(5.5,3.0,'t_1'),(17,2.0,'t_2'),(27.25,3.0,'t_3')]; TITLE=41;OPEN=0.9
 MUSIC='1=0,5=0.3,7=0.5,8=0.7,9=1,25=0,29=0.3,31=0.5,32=0.7,33=dusk,33=1,41=0'
 at=lambda b:round((b-1)*BAR*FPS)
 def length(i):return at(SHOTS[i+1][0] if i+1<len(SHOTS) else END)-at(SHOTS[i][0])
@@ -60,8 +63,13 @@ def film(i,q):
     size='3840x2160' if q=='4k' else '640x360'
     if run=='hall':e.update(GARAGE='0,0,5',HALL=cam,LIT=slow);a=['0','0'];tail=['22','-','-',str(t)]
     else:
-        area,seed,car,sky=RUNS[run];e.update(PLAN=f'tools/runs/trailer/{run}.plan',WEATHER=sky,CAM=cam)
-        if slow:e['SLOW']=slow
+        area,seed,car,sky=RUNS[run];e.update(PLAN=f'{PLANS}/{run}.plan',WEATHER=sky)
+        # `view:0..3` is what the player sees: the game's own seat, meters and all
+        if cam.startswith('view:'):e.update(VIEW=cam[5:],HUD='1')
+        elif cam.startswith('seat:'):e['VIEW']=cam[5:] # the same without meters
+        else:e['CAM']=cam
+        if slow=='strike':e['STRIKE']='1'
+        elif slow:e['SLOW']=slow
         a=[area,str(t)];tail=[str(seed),str(light) if light else '-','-',str(car)]
     o=name(i,q);r=sp.run([SHOT,o,*a,str((n+.05)/FPS),size,*tail],env=e,capture_output=True,text=True)
     print(f'{b:5} {run:7} {n:4} frames',(r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1].split(': ')[-1][:90],flush=True)
@@ -74,18 +82,23 @@ def sheet(q,out,pick):
     if n%2:g+=f";color=black:s=1278x240:d=1[z]";rows[-1]+='[z]'
     g+=''.join(f";{r}hstack[r{k}]" for k,r in enumerate(rows))+';'+''.join(f'[r{k}]' for k in range(len(rows)))+(f'vstack={len(rows)}' if len(rows)>1 else 'null')
     sp.run(['ffmpeg','-nostdin','-v','error','-y',*f,'-filter_complex',g,'-frames:v','1','-update','1',out],check=True)
+def play(out,bars,energy):sp.run([os.path.join(os.path.dirname(SHOT) if '/' in SHOT and 'target' in SHOT else 'target/release','score'),out,AREA,SEED,str(bars),energy],check=True)
+def score():play(f'{W}/music.wav',END+1,MUSIC)
 def cut(q,out):
     size=(3840,2160) if q=='4k' else (640,360);total=at(END);f=[];n=len(SHOTS)
-    sp.run([os.path.join(os.path.dirname(SHOT) if '/' in SHOT and 'target' in SHOT else 'target/release','score'),f'{W}/music.wav','0','11',str(END+1),MUSIC],check=True)
+    score()
     for i in range(n):f+=['-i',name(i,q)]
-    g=''.join(f'[{i}:v]trim=end_frame={length(i)},setpts=PTS-STARTPTS[v{i}];' for i in range(n))+''.join(f'[v{i}]' for i in range(n))+f'concat=n={n}:v=1:a=0,setpts=N/{FPS}/TB,fade=t=in:st=0:d=0.9'
+    g=''.join(f'[{i}:v]trim=end_frame={length(i)},setpts=PTS-STARTPTS[v{i}];' for i in range(n))+''.join(f'[v{i}]' for i in range(n))+f'concat=n={n}:v=1:a=0,setpts=N/{FPS}/TB,fade=t=in:st=0:d={OPEN}'
     end=(at(TITLE))/FPS;fin=total/FPS
+    # a name in the middle of the film (with how far up it stands): the picture behind it is dimmed for as long as it shows
+    for b,d,png,*up in CAPTIONS:
+        if png=='t_title':x=at(b)/FPS;k=f'clip((t-{x:.3f})/0.12,0,1)*clip(({x+d*BAR:.3f}-t)/0.9,0,1)';g+=f",eq=contrast='1-0.18*{k}':brightness='-0.09*{k}':eval=frame"
     g+=f",eq=brightness='-0.045*clip((t-{end:.3f})/1.2,0,1)':saturation='1-0.08*clip((t-{end:.3f})/1.2,0,1)':eval=frame,fade=t=out:st={fin-1.1:.3f}:d=1.05,format=gbrp[p0];";k=n
-    for j,(b,d,png) in enumerate(CAPTIONS+[(TITLE,END-TITLE,'t_title')]):
-        a=at(b)/FPS;e=a+d*BAR;big=png=='t_title';f+=['-loop','1','-framerate',str(FPS),'-t',f'{fin:.3f}','-i',f'tools/runs/trailer/titles/{png}.png']
+    for j,(b,d,png,*up) in enumerate(CAPTIONS+[(TITLE,END-TITLE,'t_title')]):
+        a=at(b)/FPS;e=a+d*BAR;big=png=='t_title';f+=['-i',f'{PLANS}/titles/{png}.png']
         if big:a+=.06
-        zoom=f",scale=w='trunc({size[0]}*(1+0.035*clip((t-{a:.3f})/{e-a:.3f},0,1))/2)*2':h=-2:eval=frame" if big else f',scale={size[0]}:-1'
-        g+=f"[{k}:v]format=rgba{zoom},fade=t=in:st={a:.3f}:d={.10 if big else .25}:alpha=1,fade=t=out:st={e-(1.0 if big else .3):.3f}:d={.95 if big else .3}:alpha=1[c{j}];[p{j}][c{j}]overlay=x='(W-w)/2':y='(H-h)/2':enable='between(t,{a:.3f},{e:.3f})':format=gbrp[p{j+1}];";k+=1
+        zoom=f",scale=w='trunc({size[0]}*(1+0.035*clip(t/{e-a:.3f},0,1))/2)*2':h=-2:eval=frame" if big else ''
+        g+=f"[{k}:v]format=rgba,scale={size[0]}:-1,settb=AVTB,loop=loop={int((e-a)*FPS)+1}:size=1,setpts=N/{FPS}/TB{zoom},fade=t=in:st=0:d={.10 if big else .25}:alpha=1,fade=t=out:st={e-a-(1.0 if big else .3):.3f}:d={.95 if big else .3}:alpha=1,setpts=PTS+{a:.3f}/TB[c{j}];[p{j}][c{j}]overlay=x='(W-w)/2':y='(H-h)/2-H*{up[0] if up else 0}':eof_action=pass:enable='between(t,{a:.3f},{e:.3f})':format=gbrp[p{j+1}];";k+=1
     g+=f'[p{len(CAPTIONS)+1}]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]'
     mix(q);f+=['-i',f'{W}/mix.wav']
     enc=['-c:v','hevc_videotoolbox','-b:v','90M'] if q=='4k' else ['-c:v','libx264','-crf','20']
@@ -98,10 +111,10 @@ def mix(q):
     R=48000;n=round(at(END)/FPS*R);m=wav(f'{W}/music.wav')[:n].copy();m=np.pad(m,((0,max(0,n-len(m))),(0,0)))
     t=np.arange(n)/R/BAR+1
     # the calm passages are written very softly for driving; in a film they may speak up, and the last chord rings out
-    lift=np.interp(t,[1,4.6,5,24.96,25.3,28.7,29,40.97,41.1,45],[2.0,2.0,1.25,1,2.1,2.1,1.25,1,2.0,2.0]);m*=lift[:,None]*.80
+    lift=np.interp(t,*LIFT);m*=lift[:,None]*.80
     fx=np.zeros((n,2),np.float32)
     # how loud the car is under the music, bar by bar
-    level=np.interp(t,[1,3,4.9,5,8.95,9,24.9,25,28.9,29,32.9,33,40.9,41,42.5],[.95,.8,.8,.85,.85,.50,.50,.95,.8,.7,.7,.50,.55,.5,.0])
+    level=np.interp(t,*LEVEL)
     for i in range(len(SHOTS)):
         a=wav(name(i,q)+'.wav');s=round(at(SHOTS[i][0])/FPS*R);k=min(len(a),round(length(i)/FPS*R)+1200,n-s);a=a[:k].copy();f=1200
         a[:f]*=np.linspace(0,1,f)[:,None]**.5
