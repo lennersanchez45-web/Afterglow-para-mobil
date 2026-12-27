@@ -8,7 +8,9 @@ Written in Rust with its own engine on WebGPU. All sound and music is synthesise
 
 ## Play
 
-Needs a browser with WebGPU, such as a recent Chrome.
+**[Play Afterglow in your browser](https://lkuczborski.github.io/Afterglow/)**, a 31 MB download. It needs a browser with WebGPU, such as a recent Chrome or Safari, and is best on a computer with a keyboard.
+
+To build and run it yourself:
 
 ```sh
 bash tools/build_web.sh                      # builds dist/
@@ -45,6 +47,8 @@ The **[project primer](docs/primer.md)** explains the rest with diagrams: the te
 cargo test --release --workspace
 ```
 
+Every change of `main` is tested, built and put online by [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
 Blender is only needed to rebuild the models. The finished packs are in `assets/`. The scans the plants, rocks and ground textures were made from are not in git; `bash tools/scans/fetch.sh` downloads them (185 MB).
 
 ## Folders
@@ -68,6 +72,10 @@ Two folders exist only on the original computer and are not in git: `media` (fil
 ## Credits
 
 The plant, rock and surface scans listed in `tools/scans/files.txt` are from [Poly Haven](https://polyhaven.com) (CC0). Everything else, cars included, was modelled for this game.
+
+## Licence
+
+[MIT](LICENSE), for the code and for everything made for this game. The Poly Haven scans stay CC0.
 
 ![Coast](docs/coast.jpg)
 ![Bridge](docs/bridge.jpg)

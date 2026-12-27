@@ -2,6 +2,7 @@
 name = "afterglow-web"
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 description = "Browser shell: canvas, input and a flat HUD view-model over the shared core and renderer."
 
 [lib]

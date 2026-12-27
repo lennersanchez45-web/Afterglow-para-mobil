@@ -2,6 +2,7 @@
 name = "afterglow-render"
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 
 [dependencies]
 afterglow-core = { path = "../core" }

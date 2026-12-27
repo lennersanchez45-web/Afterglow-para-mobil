@@ -5,6 +5,7 @@ members = ["crates/core", "crates/audio", "crates/render", "crates/shot", "crate
 [workspace.package]
 edition = "2021"
 version = "0.1.0"
+license = "MIT"
 
 [workspace.dependencies]
 glam = { version = "0.34", features = ["bytemuck"] }

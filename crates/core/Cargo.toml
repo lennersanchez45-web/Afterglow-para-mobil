@@ -2,6 +2,7 @@
 name = "afterglow-core"
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 description = "Platform-free game simulation: track, vehicle, scoring, world generation, progression."
 
 [dependencies]
