@@ -224,6 +224,11 @@ impl Stage {
         self.jolt = damp(self.jolt, 0.0, 4.2, dt);
         self.focus = damp(self.focus, if self.cam.orbit.is_some() { self.cam.photo[5] } else { 0.0 }, 5.0, dt);
         self.rush = damp(self.rush, smooth(24.0, 52.0, g.car.speed) * 0.7 + g.car.boost * 0.03, 2.5, dt);
+        // The edges only streak for a camera that looks where the car is going, and never across a car that fills the picture.
+        if let Some(c) = &self.held {
+            let ahead = (c.look - c.pos).normalize_or_zero().dot(vec3(g.car.vdir.cos(), 0.0, g.car.vdir.sin())).max(0.0);
+            self.rush = self.rush.min(ahead * ahead * smooth(3.4, 5.6, (g.car.pos - c.pos).length()));
+        }
         self.fx.update(g, self.cam.pos, self.time, dt, &self.look);
     }
 }
@@ -254,6 +259,8 @@ pub struct Renderer {
     pub debug: u32,
     /// Offline pictures take four times the reflection samples.
     pub fine_mirror: bool,
+    /// Filming, where every frame may take its time: more samples for soft shadows.
+    pub film: bool,
     /// This one frame is kept as a still: spend whatever it takes on its blurs.
     pub keep: bool,
     /// A photo gathers on its own sheet over many frames, each with its own grain of the blur; the count of frames on it, and what they showed.
@@ -621,7 +628,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let t = targets(&bs, size, q.scale, false, None);
         let nm = meshes.len();
         Renderer {
-            ahead: HashMap::new(), moved: false, q, out: size, hdr_out: false, debug: 0, fine_mirror: false, keep: false, sheet: None, gathered: 0, gist: vec![], art: tex2(d, "lettering", 1, 1, TextureFormat::Rgba8Unorm, false), ask: None, told: Default::default(), t, meshes, by_name, vb, ib, blocks: HashMap::new(), g_scene, g_inst, g_dyn, g_cube, g_pane, pop: 0.0, g_gi, g_gi_out, g_rl, g_rl_out, g_pano, g_atmo, g_cloud, g_cloud_sz, sky, cloud, cloud_layers, cloud_b, deck: Deck::default(), mood: Vec4::ZERO, g_decal, pano_mips, shadow_layers, cube_faces, cube_mips, l, p, frame_b, look_b, lamp_b, tile_b, fine_b, flame_b, g_flame, inst_b, dyn_b, fx_b, mark_b, expo_b, pass_b, ipass_b,
+            ahead: HashMap::new(), moved: false, q, out: size, hdr_out: false, debug: 0, fine_mirror: false, film: false, keep: false, sheet: None, gathered: 0, gist: vec![], art: tex2(d, "lettering", 1, 1, TextureFormat::Rgba8Unorm, false), ask: None, told: Default::default(), t, meshes, by_name, vb, ib, blocks: HashMap::new(), g_scene, g_inst, g_dyn, g_cube, g_pane, pop: 0.0, g_gi, g_gi_out, g_rl, g_rl_out, g_pano, g_atmo, g_cloud, g_cloud_sz, sky, cloud, cloud_layers, cloud_b, deck: Deck::default(), mood: Vec4::ZERO, g_decal, pano_mips, shadow_layers, cube_faces, cube_mips, l, p, frame_b, look_b, lamp_b, tile_b, fine_b, flame_b, g_flame, inst_b, dyn_b, fx_b, mark_b, expo_b, pass_b, ipass_b,
             pano, shadow, hill, hill_at: (Mat4::IDENTITY, Vec3::ZERO), noise, puff, sh, hc, hc_depth, cube, cube_depth, s_lin, s_rep, s_cmp, frame: 0, crew: HashMap::new(), prev_vp: Mat4::IDENTITY, prev_origin: Vec3::ZERO, prev_fire: (Vec3::ZERO, Vec3::ZERO, false), prev_gi: Vec4::splat(1e6), cube_at: [Vec3::ZERO; 6], far_shadow: [(Mat4::IDENTITY, Vec3::ZERO); 2], cache_at: (Vec3::ZERO, 0.0), prev_pose: HashMap::new(), buckets: vec![vec![vec![]; nm]; PASSES], format, stats: Stats::default(),
         }
     }
@@ -811,7 +818,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
         let fu = FrameU {
             vp, vp_nj, inv_vp: vp.inverse(), prev_vp: prev, shadow: shadows, cam: eye.extend(st.time), light: ld.extend(0.11), light_col: look.light_col.extend(look.is_sun), sun: look.sun.extend(look.disc),
             zenith: look.zen.extend(look.stars), mid: look.mid.extend(look.cover), horizon: look.hor.extend(look.beam), glow: look.glow.extend(look.gold), cloud_lit: look.lit.extend(look.flash), cloud_dark: look.dark.extend(NEAR),
-            res: vec4(w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32), jitter: vec4(j.x / w as f32, j.y / h as f32, self.debug as f32, self.fine_mirror as u32 as f32 * if self.keep { 2.0 } else { 1.0 }), origin: origin.extend((self.frame % 4096) as f32), weather: vec4(look.wet, look.rain, look.mist, look.night), fog: look.fog.extend(cp.y),
+            res: vec4(w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32), jitter: vec4(j.x / w as f32, j.y / h as f32, self.debug as f32, self.fine_mirror as u32 as f32 * if self.keep { 2.0 } else { 1.0 } + if self.film { 0.25 } else { 0.0 }), origin: origin.extend((self.frame % 4096) as f32), weather: vec4(look.wet, look.rain, look.mist, look.night), fog: look.fog.extend(cp.y),
             gi, gi_prev: vec4(self.prev_gi.x, self.prev_gi.y, self.prev_gi.z, if self.frame < 24 { 0.75 } else { 0.94 }), hc: vec4(hcc.x, hcc.z, HC_SIZE, low), car: carr.extend(brake), car_fwd: cf.extend(head),
             car_misc: vec4(c.speed, c.slip, if g.light < game::AFTERGLOW { 1.0 } else { 0.0 }, if self.hdr_out { 1.0 } else { 0.0 }), counts: vec4(lamps.len() as f32, if self.q.cube > 0 { 1.0 } else { 0.0 }, st.director.tunnel, dt),
             atm: look.atm.extend(SUN), night_lo: look.night_lo.extend(look.haze_km), night_hi: look.night_hi.extend(look.rays * (1.0 - st.director.tunnel)), cloudp, sky_a, sky_b, hill, car_up: if hall.is_some() { Vec3::Y } else { c.up }.extend(if shown { 0.0 } else { 1.0 }),

@@ -36,6 +36,7 @@ fn main() {
     let f = wgpu::TextureFormat::Rgba8Unorm;
     let [pack, nature, cars, low, far, land, props, props_l, city, tunnel, skyline, hall, crew, scans] = ["world.agp", "nature.agp", "cars.agp", "cars_l.agp", "towers_l.agp", "nature_l.agp", "props.agp", "props_l.agp", "city.agp", "tunnel.agp", "skyline.agp", "garage.agp", "driver.agp", "tex.agt"].map(|f| std::fs::read(format!("assets/{f}")).unwrap());
     let mut r = Renderer::new(&d, &q, f, (w, h), Quality { scale: std::env::var("SCALE").ok().and_then(|x| x.parse().ok()).unwrap_or(1.0), ..Quality::ULTRA }, &[&pack, &nature, &cars, &low, &far, &land, &props, &props_l, &city, &tunnel, &skyline, &hall, &crew], &scans);
+    r.film = std::env::var("BENCH").is_err();
     r.debug = std::env::var("DEBUG").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
     let tex = d.create_texture(&wgpu::TextureDescriptor { label: None, size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: f, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[], texture_binding_view_dimension: None });
     let view = tex.create_view(&Default::default());

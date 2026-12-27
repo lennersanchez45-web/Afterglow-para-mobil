@@ -13,8 +13,8 @@ fn look(p: vec3f, n: vec3f, j: f32) -> u32 { // the first step of shadow_in() in
     let sz = f32(textureDimensions(t_shadow).x); let wr = array<f32, 3>(1., .34, .10)[c]; var dr = vec2f(cos(j * 2. * PI), sin(j * 2. * PI)); var bn = 0;
     // The very spot counts too: a fleck of sun between leaves is smaller than the circle searched, and on bodywork its edge is sharp.
     if (textureLoad(t_shadow, vec2i(uv * sz), c, 0) > q.z + .0004) { bn++; }
-    for (var i = 0; i < 5; i++) { let o = dr * sqrt((f32(i) + .5) / 5.) * wr * .032; dr = turn(dr); if (textureLoad(t_shadow, vec2i((uv + o) * sz), c, 0) > q.z + .0006) { bn++; } }
-    return select(3u, select(1u, 2u, bn == 6), bn == 0 || bn == 6);
+    let S = select(5, 20, fract(F.jitter.w) > .1); for (var i = 0; i < S; i++) { let o = dr * sqrt((f32(i) + .5) / f32(S)) * wr * .032; dr = turn(dr); if (textureLoad(t_shadow, vec2i((uv + o) * sz), c, 0) > q.z + .0006) { bn++; } }
+    return select(3u, select(1u, 2u, bn > S), bn == 0 || bn > S);
   }
   return 1u;
 }

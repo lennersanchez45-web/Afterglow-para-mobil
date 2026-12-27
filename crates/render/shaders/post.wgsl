@@ -151,8 +151,9 @@ fn melt(uv: vec2f, c: vec3f) -> vec3f {
   for (var j = 0; j < 4; j++) { let o = vec2i(j & 1, j >> 1u); let e = textureLoad(t5, clamp(i + o, vec2i(0), m), 0); let b = mix(1. - f.x, f.x, f32(o.x)) * mix(1. - f.y, f.y, f32(o.y)) * max(1. - abs(e.a - k) * 5., 0.) + 1e-5; s += e.rgb * b; w += b; }
   return mix(c, s / w, smoothstep(.35, 1.6, R));
 }
-// While driving, the lens only lets go of what is very far away and what is almost touching it. The road in between is sharp.
-fn drive_c(l: f32) -> f32 { let d = .1 * l; return max(smoothstep(110., 520., d) * .42, smoothstep(3.6, 1.5, d)); }
+// While driving, the lens only lets go of what is very far away and what is almost touching it. The road in between is sharp, and so is all of
+// the car, however close the camera sits to it: only things nearer than its nearest corner go soft.
+fn drive_c(l: f32) -> f32 { let d = .1 * l; let n = clamp(length(F.car.xyz - F.cam.xyz) - 2.4, .2, 3.6); return max(smoothstep(110., 520., d) * .42, smoothstep(n, n * .42, d)); }
 fn drive_dof(uv: vec2f, px: vec2f, c0: vec3f) -> vec3f {
   let m = vec2i(F.out.xy) - 1; let co = drive_c(textureLoad(t2, clamp(vec2i(uv * F.out.xy), vec2i(0), m), 0).y); if (co < .05) { return c0; }
   let R = 4.6 * F.out.y / 1080. * co; let j = ign(px, F.origin.w) * 6.283; var c = c0; var w = 1.;
