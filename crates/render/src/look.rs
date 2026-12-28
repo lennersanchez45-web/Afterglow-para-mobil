@@ -149,7 +149,7 @@ impl Camera {
         self.yaw += wrap_angle(want - self.yaw) * (1.0 - (-5.2 * dt).exp());
         self.side = damp(self.side, -slip * 1.25, 3.2, dt);
         let sp = (c.speed / 45.0).clamp(0.0, 1.3);
-        self.dist = damp(self.dist, 10.5 + 1.4 * sp + c.boost * 0.10 - 0.5 * (c.held * 1.6).min(1.0), 3.0, dt);
+        self.dist = damp(self.dist, 12.5 + 1.6 * sp + c.boost * 0.10 - 0.5 * (c.held * 1.6).min(1.0), 3.0, dt);
         let wide = (aspect / 1.6).clamp(0.45, 1.0);
         let fov = (48.0 + 19.0 * sp * sp + c.boost * 1.0) + (1.0 - wide) * 26.0;
         self.zoom = if self.first { fov } else { damp(self.zoom, fov, 3.5, dt) };
