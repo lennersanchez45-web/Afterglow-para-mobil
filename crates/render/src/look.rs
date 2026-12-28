@@ -124,7 +124,7 @@ pub struct Camera { pub pos: Vec3, pub look: Vec3, pub fov: f32, pub roll: f32, 
     /// Where the player likes to sit: 0 behind the car, 1 close and low, 2 far and high, 3 on the bonnet.
     pub view: u8, seat: [f32; 4], turn: f32, pub free: f32, pub free_y: f32 }
 /// How far back and how high each view is, what height it aims at, and how much wider its lens is.
-const SEATS: [[f32; 4]; 4] = [[0.0, 1.78, 0.95, 0.0], [-1.1, 1.30, 0.98, 5.0], [3.1, 3.35, 0.85, -5.0], [0.0, 1.78, 0.95, 0.0]];
+const SEATS: [[f32; 4]; 4] = [[2.5, 4.2, 1.6, 0.0], [0.5, 3.0, 1.8, 5.0], [6.0, 6.5, 1.4, -5.0], [2.5, 4.2, 1.6, 0.0]];
 /// The eye on the bonnet of each car (by engine voice), from the middle of the car: forwards and up. Just ahead of the windscreen.
 const BONNET: [Vec2; 6] = [Vec2::new(0.62, 1.15), Vec2::new(0.55, 1.14), Vec2::new(0.62, 1.13), Vec2::new(0.95, 1.18), Vec2::new(0.45, 1.10), Vec2::new(0.92, 1.18)];
 /// Where the body of a car is, leaning and diving on its springs. Its own +x points forwards.
@@ -132,7 +132,7 @@ pub fn body(c: &afterglow_core::Car, p: Vec3, yaw: f32) -> Mat4 {
     Mat4::from_translation(p + Vec3::Y * c.heave) * Mat4::from_quat(Quat::from_rotation_arc(Vec3::Y, c.up)) * Mat4::from_rotation_y(-yaw) * Mat4::from_translation(Vec3::Y * 0.42) * Mat4::from_rotation_x(c.roll) * Mat4::from_rotation_z(c.pitch) * Mat4::from_translation(Vec3::Y * -0.42)
 }
 impl Default for Camera {
-    fn default() -> Self { Camera { pos: Vec3::ZERO, look: Vec3::X, fov: 55.0, roll: 0.0, zoom: 55.0, yaw: 0.0, side: 0.0, shake: 0.0, dist: 5.6, first: true, orbit: None, photo: [5.4, 1.25, 42.0, 0.55, 0.0, 1.0], stand: None, view: 0, seat: SEATS[0], turn: 0.0, free: 0.0, free_y: 0.0 } }
+    fn default() -> Self { Camera { pos: Vec3::ZERO, look: Vec3::X, fov: 55.0, roll: 0.0, zoom: 55.0, yaw: 0.0, side: 0.0, shake: 0.0, dist: 11.0, first: true, orbit: None, photo: [5.4, 1.25, 42.0, 0.55, 0.0, 1.0], stand: None, view: 0, seat: SEATS[0], turn: 0.0, free: 0.0, free_y: 0.0 } }
 }
 impl Camera {
     pub fn kick(&mut self, a: f32) { self.shake = (self.shake + a).min(1.2); }
@@ -149,7 +149,7 @@ impl Camera {
         self.yaw += wrap_angle(want - self.yaw) * (1.0 - (-5.2 * dt).exp());
         self.side = damp(self.side, -slip * 1.25, 3.2, dt);
         let sp = (c.speed / 45.0).clamp(0.0, 1.3);
-        self.dist = damp(self.dist, 5.35 + 0.95 * sp + c.boost * 0.10 - 0.5 * (c.held * 1.6).min(1.0), 3.0, dt);
+        self.dist = damp(self.dist, 10.5 + 1.4 * sp + c.boost * 0.10 - 0.5 * (c.held * 1.6).min(1.0), 3.0, dt);
         let wide = (aspect / 1.6).clamp(0.45, 1.0);
         let fov = (48.0 + 19.0 * sp * sp + c.boost * 1.0) + (1.0 - wide) * 26.0;
         self.zoom = if self.first { fov } else { damp(self.zoom, fov, 3.5, dt) };
