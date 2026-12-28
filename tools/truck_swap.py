@@ -169,7 +169,7 @@ empty_v = struct.pack('<3f4b4B4B2f', 0,0.01,0, 0,127,0,110, 0,0,0,255, 200,0,0,2
 for e in entries:
     if e[0] == 'car0':
         e[1] = len(vlist); e[2] = len(ilist); e[3] = tuple(lo+hi); e[4] = vb; e[5] = ib
-    elif e[0] in ('car0_g', 'wheel0'):
+    elif e[0] in ('car0_g',):
         e[1] = 3; e[2] = 3; e[3] = (0,0,0,0,0.02,0); e[4] = empty_v*3; e[5] = struct.pack('<3I', 0,1,2)
 out = bytearray()
 out += b'AGP2' + struct.pack('<III', n, sum(e[1]*32 for e in entries), 0)
