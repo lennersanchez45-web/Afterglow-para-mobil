@@ -1,0 +1,1 @@
+This work is based on "naftal truck algeria" (https://sketchfab.com/3d-models/naftal-truck-algeria-e4a31d45250a4922a8753c4f4b12c862) by Belmihoub (https://sketchfab.com/belmihoubm1) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
