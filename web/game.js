@@ -28,8 +28,6 @@ cv.addEventListener('pointermove',e=>{if(e.pointerId!==camId||!playing)return;ca
 const camUp=e=>{if(e.pointerId===camId)camId=null};cv.addEventListener('pointerup',camUp);cv.addEventListener('pointercancel',camUp);
 const hold=(btn,on,off)=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('on');on()});const up=()=>{btn.classList.remove('on');off()};btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up)};
 hold($('tbrake'),()=>tch.brake=true,()=>tch.brake=false);
-hold($('tdrift'),()=>tch.drift=true,()=>tch.drift=false);
-hold($('tnitro'),()=>tch.nitro=true,()=>tch.nitro=false);
 hold($('tgas'),()=>tch.gas=true,()=>tch.gas=false);
 function input(){ // steer -1..1, brake kick, brake 0..1, throttle 0..1
   if(q.has('bot')){const[s,d,b,g]=app.bot();return[s,!!d,b,g,!!app.bot()[4]]}

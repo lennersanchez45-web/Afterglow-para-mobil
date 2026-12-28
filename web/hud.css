@@ -166,3 +166,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);
 #steer svg{width:62%;height:62%;stroke:var(--ink);pointer-events:none}
 #steer button.on{background:var(--hot);transform:scale(.92)}
 @media(max-width:760px){#steer button{width:86px;height:86px}}
+
+/* Truck pedals: only brake and gas, big and tall like real pedals */
+#rbtns{gap:calc(var(--u)*20)}
+#rbtns button{width:calc(var(--u)*118);height:calc(var(--u)*168);border-radius:calc(var(--u)*26)}
+#tgas{width:calc(var(--u)*128)!important;height:calc(var(--u)*196)!important}
+#rbtns svg{top:38%;width:64%;height:44%}
+#rbtns span{bottom:7%;font-size:calc(var(--u)*20)}
+@media(max-width:760px){#rbtns button{width:96px;height:138px}#tgas{width:106px!important;height:162px!important}}
