@@ -13,7 +13,7 @@ const bench=q.has('stage')||q.has('prof');
 const names=['world','nature','cars','cars_l','towers_l','nature_l','props','props_l','city','tunnel','skyline','garage','driver'];
 const get=async f=>new Uint8Array(await(await unzip('assets/'+f,{cache:'no-cache'})).arrayBuffer());
 // --- input: keyboard, touch, gamepad ---
-const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,drift:false,id:null,x:0,nitro:false,gas:false};
+const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,drift:false,id:null,x:0,nitro:false,gas:false,brake:false,gv:0,bv:0,lt:0};
 const own=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'];
 addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if(e.code=='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){snd.vol.mute^=1;snd.level();heard();if(playing)say(snd.vol.mute?'Sound off':'Sound on')}if(e.code=='KeyH'&&!e.repeat&&!mod&&playing&&!photo.open()){gfx.h=(gfx.h+1)%3;try{localStorage.afterglowGfx=JSON.stringify(gfx)}catch{}options()}if(own.includes(e.code)&&e.target.tagName!='BUTTON'&&!(photo.open()&&e.target.type=='range'))e.preventDefault();if(e.repeat||mod)return;down.add(e.code);if(photo.open()){photo.key(e);return}if(e.code=='KeyP'){shoot();return}if(reel.open()){reel.key(e);return}if(e.code=='KeyC'&&playing){view();return}if(e.code=='KeyR'&&!playing&&!room.open()&&!$('again').hidden){reel.enter();return}if(room.open()){room.key(e);return}if((e.code=='Space'||e.code=='Enter')&&!menu.classList.contains('off')&&ready&&performance.now()-shown>700){e.preventDefault();drive()}});
 addEventListener('keyup',e=>down.delete(e.code));addEventListener('blur',()=>down.clear());
@@ -25,14 +25,15 @@ wheel.addEventListener('pointermove',e=>{if(e.pointerId!==tch.id)return;tch.stee
 const liftWheel=e=>{if(e.pointerId!==tch.id)return;tch.id=null;tch.steer=0;wheel.classList.remove('on');wknob.style.transform=''};
 wheel.addEventListener('pointerup',liftWheel);wheel.addEventListener('pointercancel',liftWheel);
 const hold=(btn,on,off)=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('on');on()});const up=()=>{btn.classList.remove('on');off()};btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up)};
+hold($('tbrake'),()=>tch.brake=true,()=>tch.brake=false);
 hold($('tdrift'),()=>tch.drift=true,()=>tch.drift=false);
 hold($('tnitro'),()=>tch.nitro=true,()=>tch.nitro=false);
 hold($('tgas'),()=>tch.gas=true,()=>tch.gas=false);
 function input(){ // steer -1..1, brake kick, brake 0..1, throttle 0..1
   if(q.has('bot')){const[s,d,b,g]=app.bot();return[s,!!d,b,g,!!app.bot()[4]]}
-  const k=(...c)=>c.some(x=>down.has(x));let s=(k('ArrowRight','KeyD')?1:0)-(k('ArrowLeft','KeyA')?1:0)||tch.steer,d=k('Space')||tch.drift,n=k('ShiftLeft','ShiftRight')||tch.nitro,b=k('ArrowDown','KeyS')?1:0,gas=k('ArrowUp','KeyW')||tch.gas||touch?1:0;
+  const k=(...c)=>c.some(x=>down.has(x));let s=(k('ArrowRight','KeyD')?1:0)-(k('ArrowLeft','KeyA')?1:0)||tch.steer,d=k('Space')||tch.drift,n=k('ShiftLeft','ShiftRight')||tch.nitro,b=k('ArrowDown','KeyS')||tch.brake?1:0,gas=k('ArrowUp','KeyW')||tch.gas?1:0;
   for(const g of navigator.getGamepads?.()||[])if(g){const x=g.axes[0]||0;if(Math.abs(x)>.08)s=Math.sign(x)*((Math.abs(x)-.08)/.92)**1.3;d||=g.buttons[0]?.pressed||g.buttons[5]?.pressed;n||=g.buttons[1]?.pressed||g.buttons[2]?.pressed;gas=Math.max(gas,g.buttons[7]?.value||0);b=Math.max(b,g.buttons[6]?.value||0);break}
-  if(gas>.1)asked=performance.now();return[s,d,b,gas,n];
+  const now=performance.now(),dt=Math.min(.05,(now-(tch.lt||now))/1000);tch.lt=now;tch.gv=Math.max(0,Math.min(1,tch.gv+(gas?dt*1.6:-dt*2.2)));tch.bv=Math.max(0,Math.min(1,tch.bv+(b?dt*2.4:-dt*3.2)));if(tch.bv>.05)tch.gv=0;if(tch.gv>.1)asked=now;return[s,d,tch.bv,tch.gv,n];
 }
 // --- run ---
 let app,ready=false,playing=false,shown=0;

@@ -123,10 +123,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);
 #tnitro i{position:absolute;left:50%;top:calc(var(--u)*18);width:0;height:0;margin-left:calc(var(--u)*-13);border-left:calc(var(--u)*13) solid transparent;border-right:calc(var(--u)*13) solid transparent;border-top:calc(var(--u)*34) solid var(--ink)}
 #tgas i{position:absolute;left:calc(var(--u)*24);top:calc(var(--u)*18);width:0;height:0;border-top:calc(var(--u)*25) solid transparent;border-bottom:calc(var(--u)*25) solid transparent;border-left:calc(var(--u)*38) solid var(--ink)}
 #tgas{width:calc(var(--u)*128)!important;height:calc(var(--u)*128)!important}
-#tnitro svg{fill:#ffd23f;stroke:#ffd23f}#tgas svg{stroke:#7dff9a}#tdrift svg{stroke:#ff8a7d;fill:#ff8a7d}
+#tbrake svg{stroke:#ff5a4d;fill:none}#tnitro svg{fill:#ffd23f;stroke:#ffd23f}#tgas svg{stroke:#7dff9a}#tdrift svg{stroke:#ff8a7d;fill:#ff8a7d}
 #pad{padding:0 max(calc(var(--u)*20),env(safe-area-inset-left)) max(calc(var(--u)*26),env(safe-area-inset-bottom)) max(calc(var(--u)*20),env(safe-area-inset-right))}
 #pad>div:last-child{padding-right:max(0px,env(safe-area-inset-right))}
-@media(max-width:760px){#wheel{width:158px;height:158px}#wknob{width:62px;height:62px;margin:-31px 0 0 -31px}#rbtns{gap:10px}#rbtns button{width:92px;height:92px}#tgas{width:110px!important;height:110px!important}#rbtns span{font-size:13px}}
+@media(max-width:760px){#wheel{width:158px;height:158px}#wknob{width:62px;height:62px;margin:-31px 0 0 -31px}#rbtns{gap:10px}#rbtns button{width:80px;height:80px}#tgas{width:100px!important;height:100px!important}#rbtns span{font-size:13px}}
 /* The replay: a film with one line of words at the foot and a bar for every drift. */
 #shade{position:fixed;inset:0;background:#0b0409;opacity:0;pointer-events:none}
 #replay{position:fixed;inset:auto 0 0;display:flex;flex-direction:column;gap:14px;padding:80px max(28px,4vw) max(24px,4vh);background:linear-gradient(0deg,rgb(18 6 16/.72),transparent);pointer-events:none;font-family:var(--d)}#replay[hidden],#photo[hidden],#mat[hidden]{display:none}
