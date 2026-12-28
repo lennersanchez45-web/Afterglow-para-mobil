@@ -122,7 +122,7 @@ pub struct Camera { pub pos: Vec3, pub look: Vec3, pub fov: f32, pub roll: f32, 
     /// A camera on a stand: eye and target as distance along the road, to the right and up from the car, then the lens angle.
     pub stand: Option<[f32; 7]>,
     /// Where the player likes to sit: 0 behind the car, 1 close and low, 2 far and high, 3 on the bonnet.
-    pub view: u8, seat: [f32; 4], turn: f32 }
+    pub view: u8, seat: [f32; 4], turn: f32, pub free: f32 }
 /// How far back and how high each view is, what height it aims at, and how much wider its lens is.
 const SEATS: [[f32; 4]; 4] = [[0.0, 1.78, 0.95, 0.0], [-1.1, 1.30, 0.98, 5.0], [3.1, 3.35, 0.85, -5.0], [0.0, 1.78, 0.95, 0.0]];
 /// The eye on the bonnet of each car (by engine voice), from the middle of the car: forwards and up. Just ahead of the windscreen.
@@ -132,7 +132,7 @@ pub fn body(c: &afterglow_core::Car, p: Vec3, yaw: f32) -> Mat4 {
     Mat4::from_translation(p + Vec3::Y * c.heave) * Mat4::from_quat(Quat::from_rotation_arc(Vec3::Y, c.up)) * Mat4::from_rotation_y(-yaw) * Mat4::from_translation(Vec3::Y * 0.42) * Mat4::from_rotation_x(c.roll) * Mat4::from_rotation_z(c.pitch) * Mat4::from_translation(Vec3::Y * -0.42)
 }
 impl Default for Camera {
-    fn default() -> Self { Camera { pos: Vec3::ZERO, look: Vec3::X, fov: 55.0, roll: 0.0, zoom: 55.0, yaw: 0.0, side: 0.0, shake: 0.0, dist: 5.6, first: true, orbit: None, photo: [5.4, 1.25, 42.0, 0.55, 0.0, 1.0], stand: None, view: 0, seat: SEATS[0], turn: 0.0 } }
+    fn default() -> Self { Camera { pos: Vec3::ZERO, look: Vec3::X, fov: 55.0, roll: 0.0, zoom: 55.0, yaw: 0.0, side: 0.0, shake: 0.0, dist: 5.6, first: true, orbit: None, photo: [5.4, 1.25, 42.0, 0.55, 0.0, 1.0], stand: None, view: 0, seat: SEATS[0], turn: 0.0, free: 0.0 } }
 }
 impl Camera {
     pub fn kick(&mut self, a: f32) { self.shake = (self.shake + a).min(1.2); }
@@ -160,7 +160,7 @@ impl Camera {
         let [back, high, aim_y, lens] = self.seat;
         let f = dir(self.yaw);
         let r = Vec3::new(-f.y, 0.0, f.x);
-        let mut eye = p - Vec3::new(f.x, 0.0, f.y) * (self.dist + back) + r * self.side + Vec3::Y * high;
+        let fa = self.yaw + self.free; let ff = dir(fa); let mut eye = p - Vec3::new(ff.x, 0.0, ff.y) * (self.dist + back) + r * self.side + Vec3::Y * high;
         if let Some(o) = self.orbit {
             let a = c.yaw + o;
             let [d, h, fv, ..] = self.photo;
@@ -178,7 +178,7 @@ impl Camera {
         let n = |s: f32| (vnoise(time * 17.0, s) - 0.5) * 2.0;
         eye += r * n(1.0) * k + Vec3::Y * n(5.0) * k;
         let aim = p + Vec3::new(f.x, 0.0, f.y) * 7.0 + Vec3::Y * aim_y + r * self.side * 0.12;
-        let aim = lerp3(aim, ahead.p + Vec3::Y * 1.2, 0.18);
+        let aim = if self.free.abs() > 0.02 { p + Vec3::Y * aim_y } else { lerp3(aim, ahead.p + Vec3::Y * 1.2, 0.18) };
         // A jolt turns the head as well as moving it.
         let aim = aim + (r * n(13.0) + Vec3::Y * n(21.0)) * k * 2.2;
         self.look = if let Some(o) = self.orbit { let a = c.yaw + o; p + Vec3::Y * self.photo[3] + Vec3::new(-a.sin(), 0.0, a.cos()) * self.photo[4] } else { aim };

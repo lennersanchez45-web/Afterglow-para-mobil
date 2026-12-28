@@ -412,4 +412,6 @@ impl App {
     pub fn choose(&mut self, i: usize) -> bool { let ok = self.profile.choose(i); if ok { self.look_at(i); } ok }
     /// Camera circling the car for the garage; pass a negative angle to go back to driving.
     pub fn orbit(&mut self, a: f32) { self.st.cam.orbit = (a >= 0.0).then_some(a); }
+    /// Free camera angle around the vehicle while driving, radians; 0 is behind it.
+    pub fn free_cam(&mut self, a: f32) { self.st.cam.free = a; }
 }

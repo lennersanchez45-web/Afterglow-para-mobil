@@ -24,6 +24,11 @@ wheel.addEventListener('pointerdown',e=>{tch.id=e.pointerId;tch.x=e.clientX;whee
 wheel.addEventListener('pointermove',e=>{if(e.pointerId!==tch.id)return;tch.steer=Math.max(-1,Math.min(1,(e.clientX-tch.x)/70));wknob.style.transform=`translateX(${(tch.steer*WR).toFixed(1)}px)`});
 const liftWheel=e=>{if(e.pointerId!==tch.id)return;tch.id=null;tch.steer=0;wheel.classList.remove('on');wknob.style.transform=''};
 wheel.addEventListener('pointerup',liftWheel);wheel.addEventListener('pointercancel',liftWheel);
+// Free camera: drag anywhere on the upper screen to look around the vehicle, double-tap to centre it again.
+let camA=0,camId=null,camX=0,lastTap=0;
+cv.addEventListener('pointerdown',e=>{if(!playing)return;const now=performance.now();if(now-lastTap<320){camA=0;app?.free_cam(0)}lastTap=now;camId=e.pointerId;camX=e.clientX});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==camId||!playing)return;camA=Math.max(-3.14,Math.min(3.14,camA+(e.clientX-camX)*0.008));camX=e.clientX;app?.free_cam(camA)});
+const camUp=e=>{if(e.pointerId===camId)camId=null};cv.addEventListener('pointerup',camUp);cv.addEventListener('pointercancel',camUp);
 const hold=(btn,on,off)=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('on');on()});const up=()=>{btn.classList.remove('on');off()};btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up)};
 hold($('tbrake'),()=>tch.brake=true,()=>tch.brake=false);
 hold($('tdrift'),()=>tch.drift=true,()=>tch.drift=false);

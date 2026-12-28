@@ -190,7 +190,7 @@ impl Car {
     pub fn new(track: &Track, s: f32) -> Self {
         let q = track.at(s);
         Car {
-            pos: q.on(0.0), yaw: q.h, vdir: q.h, speed: 24.0, vx: 24.0, vy: 0.0, yaw_rate: 0.0, s, lat: 0.0, slip: 0.0, drift_dir: 0.0, drifting: false, drift_time: 0.0, steer: 0.0, delta: 0.0, stab: 0.0, held: 0.0, locked: false, nose: 0.0, power: 1.0, fresh: 1.0, aim: 0.0, aim_v: 0.0, sweet: 0.4, swing: 0.0, hooked: 0.0, crossed: false, power_over: 0.0, bend: 0.0, since: 9.0, spun: false, spun_out: false, armed: true,
+            pos: q.on(0.0), yaw: q.h, vdir: q.h, speed: 0.0, vx: 0.0, vy: 0.0, yaw_rate: 0.0, s, lat: 0.0, slip: 0.0, drift_dir: 0.0, drifting: false, drift_time: 0.0, steer: 0.0, delta: 0.0, stab: 0.0, held: 0.0, locked: false, nose: 0.0, power: 1.0, fresh: 1.0, aim: 0.0, aim_v: 0.0, sweet: 0.4, swing: 0.0, hooked: 0.0, crossed: false, power_over: 0.0, bend: 0.0, since: 9.0, spun: false, spun_out: false, armed: true,
             boost: 0.0, charge: 0.0, nitro: 0.0, burn: 0.0, lit: false, filled: false, firing: false, roll: 0.0, roll_v: 0.0, pitch: 0.0, pitch_v: 0.0, heave: 0.0, heave_v: 0.0, up: Vec3::Y, wheel: 0.0, rear_wheel: 0.0, spin: 24.0, slide: 0.0, front_slide: 0.0, heat: 0.15, rpm: 0.5, gear: 3, shift: 0.0, throttle: 1.0, braking: 0.0, ax: 0.0, ay: 0.0,
             tuning: Tuning::default(), was_drift: false, switched: false, released: 0.0, backfire: 0.0, feint: false, lean: 0.0, lean_age: 9.0, surface: 1.0,
         }
