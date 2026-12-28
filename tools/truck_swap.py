@@ -114,13 +114,13 @@ size = [maxs[i]-mins[i] for i in range(3)]
 print('truck tris', len(tris), 'bounds', mins, maxs, 'size', size)
 # glTF: x right, y up, z toward viewer. Longest horizontal axis is length.
 # Game: x forward, y up, z right. Target length ~9.5 m, ground at y=0, centred.
-L = 6.6
+L = 10.5
 axis_len = 0 if size[0] > size[2] else 2
 scale = L / size[axis_len]
 cx = (mins[0]+maxs[0])/2; cz = (mins[2]+maxs[2])/2
 def convert(P, N):
     if axis_len == 0:   # length along glTF x -> forward = +x (flip if cab at -x handled by sign below)
-        gx, gz = -(P[0]-cx)*scale, -(P[2]-cz)*scale*0.82
+        gx, gz = -(P[0]-cx)*scale, -(P[2]-cz)*scale
         nx, nz = -N[0], -N[2]
     else:
         gx, gz = (P[2]-cz)*scale, (P[0]-cx)*scale
