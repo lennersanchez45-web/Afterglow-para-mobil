@@ -65,11 +65,11 @@ const dips=window.DIPS=[];
 // --- graphics --- the picture is rebuilt at the screen's own sharpness; what varies is how much of it is drawn fresh each frame
 const gfx={q:2,s:0,f:0,h:0,v:0,...(()=>{try{return JSON.parse(localStorage.afterglowGfx||'{}')}catch{return{}}})()};
 if(q.has('q')&&+q.get('q')>=0)gfx.q=+q.get('q');if(q.has('s'))gfx.s=+q.get('s');
-const budget=[1.35e6,2.6e6,6.3e6,9.2e6],start=[.77,.67,.59,.67];
+const budget=[.85e6,2.6e6,6.3e6,9.2e6],start=[.45,.67,.59,.67];
 // A phone's device-pixel ratio can run to 3-4; at the same quality budget that just asks the GPU to fill far more pixels
 // for a screen held at arm's length, where the extra sharpness barely shows. Capping it lower on touch keeps every
 // quality level (gfx.q is untouched) but gives Auto a smaller, cheaper canvas to hit 60 fps with.
-const dprCap=touch?2:3;
+const dprCap=touch?(gfx.q==0?1.5:2):3;
 function size(){
   const p=photo.box(),W=Math.max(1,p?.w||innerWidth),H=Math.max(1,p?.h||innerHeight),most=q.has('w')?+q.get('w')*+(q.get('h')||1080):budget[gfx.q],full=Math.min(devicePixelRatio||1,dprCap)*trim,k=q.has('w')?Math.sqrt(most/(W*H)):Math.min(full,trim*Math.sqrt(most/(W*H)));
   return[Math.max(2,Math.round(W*k)),Math.max(2,Math.round(H*k))]}

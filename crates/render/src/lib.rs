@@ -111,7 +111,7 @@ impl Quality {
     pub const ULTRA: Quality = Quality { scale: 1.0, shadow: 3072, gi: true, cube: 512, particles: 1.0, sky: 3072 };
     pub const HIGH: Quality = Quality { scale: 0.77, shadow: 2048, gi: true, cube: 256, particles: 1.0, sky: 2048 };
     pub const MEDIUM: Quality = Quality { scale: 0.67, shadow: 1024, gi: true, cube: 128, particles: 0.7, sky: 2048 };
-    pub const LOW: Quality = Quality { scale: 0.52, shadow: 1024, gi: true, cube: 0, particles: 0.45, sky: 1536 };
+    pub const LOW: Quality = Quality { scale: 0.45, shadow: 768, gi: false, cube: 0, particles: 0.3, sky: 1024 };
 }
 
 /// Presentation state shared by every platform shell: world streaming, camera, sky and effects.
