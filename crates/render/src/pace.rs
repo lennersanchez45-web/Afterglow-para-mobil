@@ -1,6 +1,6 @@
 //! Keeps the game at 60 frames a second by trading render resolution, which temporal upscaling mostly hides.
 //! Falling is quick, a handful of frames, because a late frame is seen at once; climbing is slow and only into room to spare.
-const STEPS: [f32; 9] = [1.0, 0.88, 0.77, 0.67, 0.59, 0.52, 0.45, 0.39, 0.32];
+const STEPS: [f32; 9] = [1.0, 0.88, 0.77, 0.67, 0.59, 0.52];
 const SPAN: usize = 8;
 /// Of the 16.7 ms between frames: where the picture is kept, and how much of it may be used before climbing is off the table.
 const AIM: f32 = 12.4;
