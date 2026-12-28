@@ -22,24 +22,24 @@ pub struct CarSpec {
     pub pipe: f32,
     pub tuning: Tuning,
 }
-const T: Tuning = Tuning { grip: 7.0, drift_lo: 1.0, drift_hi: 6.0, slip_min: 0.02, slip_max: 0.10, assist: 0.85, turn: 0.35, inertia: 3.2, flick: 0.9, bite: 0.2, power: 0.42, roll: 0.5, stiff: 0.6, mass: 5.0, gearing: 1.6, voice: Voice::Eight };
+const T: Tuning = Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, voice: Voice::Four };
 pub const CARS: [CarSpec; 6] = [
     CarSpec { name: "Alba", blurb: "Light, balanced, forgiving", cost: 0, wheel: 0, axles: [1.262, -1.262, 0.799, 0.824], exhaust: (2.245, -0.44, false), pipe: 0.285, paint: [0.80, 0.77, 0.71], flake: 0.0, rim: [0.62, 0.40, 0.12], tuning: T },
     // Featherweight: darts in, screams, bounces off the walls.
     CarSpec { name: "Cinder", blurb: "Featherweight. Darts into hairpins and lives at the redline", cost: 250, wheel: 1, axles: [1.2, -1.2, 0.768, 0.795], exhaust: (2.197, -0.44, false), pipe: 0.285, paint: [0.62, 0.05, 0.02], flake: 0.25, rim: [0.75, 0.75, 0.78],
-        tuning: T },
+        tuning: Tuning { grip: 21.0, drift_hi: 32.5, assist: 0.40, turn: 1.18, inertia: 0.78, flick: 0.19, bite: 1.08, power: 0.88, roll: 1.35, stiff: 1.15, mass: 0.78, gearing: 0.84, voice: Voice::HighRev, ..T } },
     // Long, stable, floaty: huge lazy slides.
     CarSpec { name: "Tidewater", blurb: "Long and planted. Holds endless shallow slides", cost: 600, wheel: 2, axles: [1.275, -1.275, 0.817, 0.856], exhaust: (2.298, -0.44, false), pipe: 0.305, paint: [0.015, 0.16, 0.26], flake: 0.6, rim: [0.85, 0.80, 0.70],
-        tuning: T },
+        tuning: Tuning { slip_min: 0.20, slip_max: 0.84, drift_lo: 3.0, drift_hi: 30.0, assist: 0.50, turn: 0.88, inertia: 1.28, flick: 0.28, bite: 0.82, power: 1.08, roll: 1.20, stiff: 0.82, mass: 1.15, gearing: 1.12, voice: Voice::Six, ..T } },
     // Big saloon on soft springs: heaves its weight from side to side.
     CarSpec { name: "Violetta", blurb: "Throws its weight. Made for switchbacks", cost: 1200, wheel: 2, axles: [1.365, -1.365, 0.800, 0.846], exhaust: (2.428, -0.44, false), pipe: 0.272, paint: [0.10, 0.02, 0.20], flake: 0.8, rim: [0.70, 0.72, 0.78],
-        tuning: T },
+        tuning: Tuning { slip_max: 0.98, drift_hi: 32.5, assist: 0.38, turn: 1.08, inertia: 1.10, flick: 0.15, bite: 1.02, power: 1.05, roll: 1.55, stiff: 0.78, mass: 1.25, gearing: 1.0, voice: Voice::SixTurbo, ..T } },
     // Low, flat, sharp.
     CarSpec { name: "Citrine", blurb: "Low and razor sharp. Grips hard between drifts", cost: 2200, wheel: 1, axles: [1.212, -1.212, 0.806, 0.844], exhaust: (2.118, -0.44, false), pipe: 0.285, paint: [0.80, 0.42, 0.01], flake: 0.3, rim: [0.03, 0.03, 0.035],
-        tuning: T },
+        tuning: Tuning { grip: 23.0, drift_hi: 32.0, assist: 0.35, turn: 1.22, inertia: 0.86, flick: 0.20, bite: 1.10, power: 1.10, roll: 0.55, stiff: 1.40, mass: 0.92, gearing: 0.92, voice: Voice::Rotary, ..T } },
     // Too much of everything.
     CarSpec { name: "Nocturne", blurb: "Brutal power, little to save you", cost: 4000, wheel: 0, axles: [1.332, -1.332, 0.812, 0.874], exhaust: (2.356, -0.44, false), pipe: 0.330, paint: [0.010, 0.055, 0.34], flake: 0.7, rim: [0.46, 0.27, 0.10],
-        tuning: T },
+        tuning: Tuning { grip: 21.0, drift_hi: 35.0, slip_max: 1.02, assist: 0.32, turn: 1.05, inertia: 1.12, flick: 0.22, bite: 0.92, power: 1.24, roll: 0.80, stiff: 1.20, mass: 1.35, gearing: 1.08, voice: Voice::Eight, ..T } },
 ];
 
 /// A paint to choose in the garage: linear RGB and metallic flake.

@@ -9,16 +9,16 @@ use crate::solid::Rigid;
 use crate::track::Track;
 use glam::Vec3;
 
-const M: f32 = 18000.0;
-const IZ: f32 = 65000.0;
+const M: f32 = 1180.0;
+const IZ: f32 = 1500.0;
 /// Axle distances from the centre of mass, and its height.
-const A: f32 = 2.6;
-const B: f32 = 3.4;
-const HCG: f32 = 1.35;
-const GS: f32 = 1.0;
+const A: f32 = 1.27;
+const B: f32 = 1.27;
+const HCG: f32 = 0.46;
+const GS: f32 = 1.95;
 const G: f32 = 9.81 * GS;
 const SUB: usize = 4;
-pub const WHEEL_R: f32 = 0.52;
+pub const WHEEL_R: f32 = 0.318;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Input {
@@ -70,7 +70,7 @@ pub struct Tuning {
 pub enum Voice { Four, HighRev, Six, SixTurbo, Rotary, Eight }
 impl Default for Tuning {
     fn default() -> Self {
-        Tuning { grip: 7.0, drift_lo: 1.0, drift_hi: 6.0, slip_min: 0.02, slip_max: 0.10, assist: 0.85, turn: 0.35, inertia: 3.2, flick: 0.9, bite: 0.2, power: 0.42, roll: 0.5, stiff: 0.6, mass: 5.0, gearing: 1.6, voice: Voice::Eight }
+        Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, voice: Voice::Four }
     }
 }
 #[derive(Clone, Copy, Debug, Default)]
