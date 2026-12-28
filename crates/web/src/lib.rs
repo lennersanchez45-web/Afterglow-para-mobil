@@ -413,5 +413,5 @@ impl App {
     /// Camera circling the car for the garage; pass a negative angle to go back to driving.
     pub fn orbit(&mut self, a: f32) { self.st.cam.orbit = (a >= 0.0).then_some(a); }
     /// Free camera angle around the vehicle while driving, radians; 0 is behind it.
-    pub fn free_cam(&mut self, a: f32) { self.st.cam.free = a; }
+    pub fn free_cam(&mut self, a: f32, y: f32) { self.st.cam.free = a; self.st.cam.free_y = y; }
 }

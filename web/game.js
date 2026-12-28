@@ -13,21 +13,18 @@ const bench=q.has('stage')||q.has('prof');
 const names=['world','nature','cars','cars_l','towers_l','nature_l','props','props_l','city','tunnel','skyline','garage','driver'];
 const get=async f=>new Uint8Array(await(await unzip('assets/'+f,{cache:'no-cache'})).arrayBuffer());
 // --- input: keyboard, touch, gamepad ---
-const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,drift:false,id:null,x:0,nitro:false,gas:false,brake:false,gv:0,bv:0,lt:0};
+const touch=matchMedia('(pointer:coarse)').matches;let asked=0;const down=new Set,tch={steer:0,arrow:0,sv:0,drift:false,id:null,x:0,nitro:false,gas:false,brake:false,gv:0,bv:0,lt:0};
 const own=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'];
 addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey;if(e.code=='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){snd.vol.mute^=1;snd.level();heard();if(playing)say(snd.vol.mute?'Sound off':'Sound on')}if(e.code=='KeyH'&&!e.repeat&&!mod&&playing&&!photo.open()){gfx.h=(gfx.h+1)%3;try{localStorage.afterglowGfx=JSON.stringify(gfx)}catch{}options()}if(own.includes(e.code)&&e.target.tagName!='BUTTON'&&!(photo.open()&&e.target.type=='range'))e.preventDefault();if(e.repeat||mod)return;down.add(e.code);if(photo.open()){photo.key(e);return}if(e.code=='KeyP'){shoot();return}if(reel.open()){reel.key(e);return}if(e.code=='KeyC'&&playing){view();return}if(e.code=='KeyR'&&!playing&&!room.open()&&!$('again').hidden){reel.enter();return}if(room.open()){room.key(e);return}if((e.code=='Space'||e.code=='Enter')&&!menu.classList.contains('off')&&ready&&performance.now()-shown>700){e.preventDefault();drive()}});
 addEventListener('keyup',e=>down.delete(e.code));addEventListener('blur',()=>down.clear());
 // Touch pad: a round wheel bottom-left for steering (drag from its centre), and three round buttons bottom-right —
 // handbrake (drift), nitro and throttle — so a driver on a phone can see exactly what each thumb is doing.
-const wheel=$('wheel'),wknob=$('wknob'),WR=52;
-wheel.addEventListener('pointerdown',e=>{tch.id=e.pointerId;tch.x=e.clientX;wheel.setPointerCapture(e.pointerId);wheel.classList.add('on')});
-wheel.addEventListener('pointermove',e=>{if(e.pointerId!==tch.id)return;tch.steer=Math.max(-1,Math.min(1,(e.clientX-tch.x)/70));wknob.style.transform=`translateX(${(tch.steer*WR).toFixed(1)}px)`});
-const liftWheel=e=>{if(e.pointerId!==tch.id)return;tch.id=null;tch.steer=0;wheel.classList.remove('on');wknob.style.transform=''};
-wheel.addEventListener('pointerup',liftWheel);wheel.addEventListener('pointercancel',liftWheel);
+const steerBtn=(id,v)=>{const b=$(id);const on=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('on');tch.arrow=v};const off=()=>{b.classList.remove('on');if(tch.arrow===v)tch.arrow=0};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)};
+steerBtn('tleft',-1);steerBtn('tright',1);
 // Free camera: drag anywhere on the upper screen to look around the vehicle, double-tap to centre it again.
-let camA=0,camId=null,camX=0,lastTap=0;
-cv.addEventListener('pointerdown',e=>{if(!playing)return;const now=performance.now();if(now-lastTap<320){camA=0;app?.free_cam(0)}lastTap=now;camId=e.pointerId;camX=e.clientX});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==camId||!playing)return;camA=Math.max(-3.14,Math.min(3.14,camA+(e.clientX-camX)*0.008));camX=e.clientX;app?.free_cam(camA)});
+let camA=0,camY=0,camId=null,camX=0,camY0=0,lastTap=0;
+cv.addEventListener('pointerdown',e=>{if(!playing)return;const now=performance.now();if(now-lastTap<320){camA=0;camY=0;app?.free_cam(0,0)}lastTap=now;camId=e.pointerId;camX=e.clientX;camY0=e.clientY});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==camId||!playing)return;camA=Math.max(-3.14,Math.min(3.14,camA+(e.clientX-camX)*0.008));camY=Math.max(-0.6,Math.min(4.5,camY+(e.clientY-camY0)*0.02));camX=e.clientX;camY0=e.clientY;app?.free_cam(camA,camY)});
 const camUp=e=>{if(e.pointerId===camId)camId=null};cv.addEventListener('pointerup',camUp);cv.addEventListener('pointercancel',camUp);
 const hold=(btn,on,off)=>{btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('on');on()});const up=()=>{btn.classList.remove('on');off()};btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up)};
 hold($('tbrake'),()=>tch.brake=true,()=>tch.brake=false);
@@ -36,9 +33,9 @@ hold($('tnitro'),()=>tch.nitro=true,()=>tch.nitro=false);
 hold($('tgas'),()=>tch.gas=true,()=>tch.gas=false);
 function input(){ // steer -1..1, brake kick, brake 0..1, throttle 0..1
   if(q.has('bot')){const[s,d,b,g]=app.bot();return[s,!!d,b,g,!!app.bot()[4]]}
-  const k=(...c)=>c.some(x=>down.has(x));let s=(k('ArrowRight','KeyD')?1:0)-(k('ArrowLeft','KeyA')?1:0)||tch.steer,d=k('Space')||tch.drift,n=k('ShiftLeft','ShiftRight')||tch.nitro,b=k('ArrowDown','KeyS')||tch.brake?1:0,gas=k('ArrowUp','KeyW')||tch.gas?1:0;
+  const k=(...c)=>c.some(x=>down.has(x));let s=(k('ArrowRight','KeyD')?1:0)-(k('ArrowLeft','KeyA')?1:0)||tch.sv,d=k('Space')||tch.drift,n=k('ShiftLeft','ShiftRight')||tch.nitro,b=k('ArrowDown','KeyS')||tch.brake?1:0,gas=k('ArrowUp','KeyW')||tch.gas?1:0;
   for(const g of navigator.getGamepads?.()||[])if(g){const x=g.axes[0]||0;if(Math.abs(x)>.08)s=Math.sign(x)*((Math.abs(x)-.08)/.92)**1.3;d||=g.buttons[0]?.pressed||g.buttons[5]?.pressed;n||=g.buttons[1]?.pressed||g.buttons[2]?.pressed;gas=Math.max(gas,g.buttons[7]?.value||0);b=Math.max(b,g.buttons[6]?.value||0);break}
-  const now=performance.now(),dt=Math.min(.05,(now-(tch.lt||now))/1000);tch.lt=now;tch.gv=Math.max(0,Math.min(1,tch.gv+(gas?dt*1.6:-dt*2.2)));tch.bv=Math.max(0,Math.min(1,tch.bv+(b?dt*2.4:-dt*3.2)));if(tch.bv>.05)tch.gv=0;if(tch.gv>.1)asked=now;return[s,d,tch.bv,tch.gv,n];
+  const now=performance.now(),dt=Math.min(.05,(now-(tch.lt||now))/1000);tch.lt=now;tch.sv=Math.max(-1,Math.min(1,tch.sv+((tch.arrow?tch.arrow*3.2:-tch.sv*4.5)*dt)));tch.gv=Math.max(0,Math.min(1,tch.gv+(gas?dt*1.6:-dt*2.2)));tch.bv=Math.max(0,Math.min(1,tch.bv+(b?dt*2.4:-dt*3.2)));if(tch.bv>.05)tch.gv=0;if(tch.gv>.1)asked=now;return[s,d,tch.bv,tch.gv,n];
 }
 // --- run ---
 let app,ready=false,playing=false,shown=0;
@@ -71,7 +68,7 @@ const dips=window.DIPS=[];
 // --- graphics --- the picture is rebuilt at the screen's own sharpness; what varies is how much of it is drawn fresh each frame
 const gfx={q:2,s:0,f:0,h:0,v:0,...(()=>{try{return JSON.parse(localStorage.afterglowGfx||'{}')}catch{return{}}})()};
 if(q.has('q')&&+q.get('q')>=0)gfx.q=+q.get('q');if(q.has('s'))gfx.s=+q.get('s');
-const budget=[.85e6,2.6e6,6.3e6,9.2e6],start=[.45,.67,.59,.67];
+const budget=[.85e6,2.6e6,6.3e6,9.2e6],start=[.52,.67,.59,.67];
 // A phone's device-pixel ratio can run to 3-4; at the same quality budget that just asks the GPU to fill far more pixels
 // for a screen held at arm's length, where the extra sharpness barely shows. Capping it lower on touch keeps every
 // quality level (gfx.q is untouched) but gives Auto a smaller, cheaper canvas to hit 60 fps with.
