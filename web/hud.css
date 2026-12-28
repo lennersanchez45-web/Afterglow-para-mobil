@@ -104,6 +104,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);
 
 /* On a touch screen the view and the camera are buttons, small and out of the way of both thumbs. */
 #tools{position:absolute;left:0;top:calc(var(--u)*104);display:none;gap:6px;pointer-events:auto}#tools button{font:400 16px/1 var(--d);padding:12px 16px 11px 13px;border:0;color:var(--ink);background:rgb(18 6 16/.5);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}@media(pointer:coarse){#tools{display:flex}}
+
+/* Touch pad: a wheel bottom-left for steering, three round buttons bottom-right for handbrake, nitro and throttle.
+   Both thumbs stay low and out of the way of the dash and meters; everything is semi-transparent so the road still reads through it. */
+#pad{display:none;position:absolute;left:0;right:0;bottom:0;justify-content:space-between;align-items:flex-end;pointer-events:none}
+@media(pointer:coarse){#pad{display:flex}#hud.few #pad,#hud.none #pad{display:none}}
+#wheel{position:relative;width:calc(var(--u)*150);height:calc(var(--u)*150);border-radius:50%;background:rgb(18 6 16/.42);box-shadow:inset 0 0 0 2px rgb(255 245 230/.22);pointer-events:auto;touch-action:none}
+#wknob{position:absolute;left:50%;top:50%;width:calc(var(--u)*62);height:calc(var(--u)*62);margin:calc(var(--u)*-31) 0 0 calc(var(--u)*-31);border-radius:50%;background:rgb(255 245 230/.3);box-shadow:inset 0 0 0 2px rgb(255 245 230/.5);will-change:transform;transition:background .12s}
+#wheel.on #wknob{background:var(--hot);box-shadow:inset 0 0 0 2px rgb(255 245 230/.7)}
+#rbtns{display:flex;align-items:flex-end;gap:calc(var(--u)*14)}
+#rbtns button{position:relative;width:calc(var(--u)*86);height:calc(var(--u)*86);padding:0;border:0;border-radius:50%;background:rgb(18 6 16/.42);box-shadow:inset 0 0 0 2px rgb(255 245 230/.22);pointer-events:auto;touch-action:none;color:var(--ink);transition:background .12s,transform .12s}
+#rbtns button:active,#rbtns button.on{background:var(--hot);transform:scale(.92);box-shadow:inset 0 0 0 2px rgb(255 245 230/.7)}
+#rbtns button:active i,#rbtns button.on i{border-color:#2a0f08}
+#tdrift i{position:absolute;inset:calc(var(--u)*22);border:calc(var(--u)*5) solid var(--ink);border-radius:2px;transform:rotate(45deg)}
+#tnitro i{position:absolute;left:50%;top:calc(var(--u)*18);width:0;height:0;margin-left:calc(var(--u)*-13);border-left:calc(var(--u)*13) solid transparent;border-right:calc(var(--u)*13) solid transparent;border-top:calc(var(--u)*34) solid var(--ink)}
+#tgas i{position:absolute;left:calc(var(--u)*24);top:calc(var(--u)*18);width:0;height:0;border-top:calc(var(--u)*25) solid transparent;border-bottom:calc(var(--u)*25) solid transparent;border-left:calc(var(--u)*38) solid var(--ink)}
+#tgas{width:calc(var(--u)*100)!important;height:calc(var(--u)*100)!important}
+#pad{padding:0 max(calc(var(--u)*20),env(safe-area-inset-left)) max(calc(var(--u)*26),env(safe-area-inset-bottom)) max(calc(var(--u)*20),env(safe-area-inset-right))}
+#pad>div:last-child{padding-right:max(0px,env(safe-area-inset-right))}
+@media(max-width:760px){#wheel{width:120px;height:120px}#wknob{width:50px;height:50px;margin:-25px 0 0 -25px}#rbtns button{width:70px;height:70px}#tgas{width:84px!important;height:84px!important}}
 /* The replay: a film with one line of words at the foot and a bar for every drift. */
 #shade{position:fixed;inset:0;background:#0b0409;opacity:0;pointer-events:none}
 #replay{position:fixed;inset:auto 0 0;display:flex;flex-direction:column;gap:14px;padding:80px max(28px,4vw) max(24px,4vh);background:linear-gradient(0deg,rgb(18 6 16/.72),transparent);pointer-events:none;font-family:var(--d)}#replay[hidden],#photo[hidden],#mat[hidden]{display:none}
