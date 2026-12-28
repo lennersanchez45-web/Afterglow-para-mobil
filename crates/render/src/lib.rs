@@ -1248,7 +1248,7 @@ let cube_level = |m: u32| cube.t.create_view(&TextureViewDescriptor { dimension:
                 ("half depth", &self.p.half, &gs.half, None, (x, y)), ("lamp tiles", &self.p.fine, &gs.fine, None, (FINE.0 as u32 / 8, FINE.1 as u32 / 8)), ("shadow edges", &self.p.shade, &gs.shade, None, (x, y)),
                 ("ao", &self.p.ao, &gs.screen, Some(&gs.out[0]), (x, y)), ("ssr", &self.p.ssr, &gs.screen, Some(&gs.out[1]), (x, y)), ("fog", &self.p.fog, &gs.screen, Some(&gs.out[2]), (t.hw.div_ceil(2).div_ceil(8), t.hh.div_ceil(2).div_ceil(8))), ("fog", &self.p.mist, &gs.mist, None, (x, y)),
                 ("resolve", &self.p.resolve, carry.as_ref().unwrap_or(&gs.resolve), Some(&gs.resolve_out), (x, y)), ("damp road", &self.p.damp, &gs.damp, None, (x, y))];
-            let run = |c: &mut ComputePass, j: &(&str, &ComputePipeline, &BindGroup, Option<&BindGroup>, (u32, u32))| { c.set_pipeline(j.1); c.set_bind_group(0, j.2, &[]); if let Some(o) = j.3 { c.set_bind_group(1, o, &[]); } c.dispatch_workgroups(j.4.0, j.4.1, 1); };
+            let run = |c: &mut ComputePass, j: &(&str, &ComputePipeline, &BindGroup, Option<&BindGroup>, (u32, u32))| { if j.0 == "ssr" && !self.q.gi { return; } c.set_pipeline(j.1); c.set_bind_group(0, j.2, &[]); if let Some(o) = j.3 { c.set_bind_group(1, o, &[]); } c.dispatch_workgroups(j.4.0, j.4.1, 1); };
             if fire.on { let mut c = compute_pass(&mut e, "flame"); c.set_pipeline(&self.p.flame); c.set_bind_group(0, &self.g_flame, &[]); c.dispatch_workgroups(1, 1, 1); }
             if prof_on() { for j in &jobs { run(&mut compute_pass(&mut e, j.0), j); } } else { let mut c = compute_pass(&mut e, "screen"); for j in &jobs { run(&mut c, j); } }
         }
@@ -1491,7 +1491,7 @@ fn small_step(w: u32, h: u32, fine: bool) -> f32 {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(k) = std::env::var("SMALL").ok().and_then(|x| x.parse().ok()) { return k; }
     let n = w as f32 * h as f32 / 1e6;
-    if fine || n < 2.6 { 2.0 } else if n < 3.5 { 2.5 } else { 3.0 }
+    if fine { 2.0 } else if n < 0.6 { 3.0 } else if n < 2.6 { 2.0 } else if n < 3.5 { 2.5 } else { 3.0 }
 }
 fn targets(b: &Borrowed, size: (u32, u32), scale: f32, fine: bool, old: Option<(&Targets, usize)>) -> Targets {
     let d = b.d;
