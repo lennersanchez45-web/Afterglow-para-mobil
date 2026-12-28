@@ -89,7 +89,7 @@ fn at_speed(t: &Track, tuning: afterglow_core::car::Tuning) -> Car {
     let mut c = Car::new(t, 0.0);
     c.tuning = tuning;
     c.tuning.assist = tuning.assist;
-    for _ in 0..240 { c.step(1.0 / 120.0, Input { gas: 1.0, ..Default::default() }, t, 33.0); }
+    for _ in 0..960 { c.step(1.0 / 120.0, Input { gas: 1.0, ..Default::default() }, t, 33.0); }
     c
 }
 /// Presses arrow keys the way a person does: sees the car a fifth of a second late, and has only left, right and nothing.
