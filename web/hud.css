@@ -174,3 +174,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);
 #rbtns svg{top:38%;width:64%;height:44%}
 #rbtns span{bottom:7%;font-size:calc(var(--u)*20)}
 @media(max-width:760px){#rbtns button{width:96px;height:138px}#tgas{width:106px!important;height:162px!important}}
+/* ATS-style glass controls */
+#tleft,#tright{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),rgba(30,30,30,.35) 70%);border:2px solid rgba(255,255,255,.65);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+#tleft svg,#tright svg{stroke:#fff;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+#tbrake,#tgas{background:linear-gradient(160deg,#e8e8ea,#9a9aa0 45%,#c9c9ce 70%,#7c7c84);border:3px solid rgba(255,255,255,.75);border-radius:22px;box-shadow:0 8px 20px rgba(0,0,0,.5),inset 0 2px 0 #fff}
+#tbrake{border-color:#e0655f}#tgas{border-color:#e8a34c}
+#tbrake span,#tgas span{color:#fff;font-weight:800;letter-spacing:.08em;text-shadow:0 2px 4px rgba(0,0,0,.7)}
+#tbrake svg,#tgas svg{display:none}
+#tbrake::before,#tgas::before{content:"";display:block;width:62%;height:58%;margin:8% auto 4%;background:repeating-linear-gradient(90deg,#3a3a40 0 7px,transparent 7px 16px);border-radius:8px}
+#dash{background:linear-gradient(120deg,rgba(255,255,255,.22),rgba(40,40,40,.35));border:1.5px solid rgba(255,255,255,.55);backdrop-filter:blur(8px);border-radius:18px}
