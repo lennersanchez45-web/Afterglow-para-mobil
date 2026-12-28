@@ -120,8 +120,8 @@ scale = L / size[axis_len]
 cx = (mins[0]+maxs[0])/2; cz = (mins[2]+maxs[2])/2
 def convert(P, N):
     if axis_len == 0:   # length along glTF x -> forward = +x (flip if cab at -x handled by sign below)
-        gx, gz = -(P[0]-cx)*scale, -(P[2]-cz)*scale
-        nx, nz = -N[0], -N[2]
+        gx, gz = (P[0]-cx)*scale, (P[2]-cz)*scale
+        nx, nz = N[0], N[2]
     else:
         gx, gz = (P[2]-cz)*scale, (P[0]-cx)*scale
         nx, nz = N[2], N[0]
