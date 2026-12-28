@@ -11,9 +11,9 @@ export function key(e){if(e.code=='Escape'||e.code=='KeyR')leave();else if(e.cod
 export function tick(){
   const r=host.app().reel();if(!r.length)return;const[k,count,done,dark,through,,points,mult,deg,kmh,best]=r;
   if(done)return go(k+1);
-  if(k!=at){at=k;if(n!=count){n=count;$('rbars').replaceChildren(...Array.from({length:n},(_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Drift ${i+1}`);b.append(document.createElement('i'));b.onclick=()=>{b.blur();go(i)};return b}))}
+  if(k!=at){at=k;if(n!=count){n=count;$('rbars').replaceChildren(...Array.from({length:n},(_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Derrape ${i+1}`);b.append(document.createElement('i'));b.onclick=()=>{b.blur();go(i)};return b}))}
     [...$('rbars').children].forEach((b,i)=>{b.classList.toggle('past',i<k);b.classList.toggle('now',i==k)});
-    $('rname').textContent=best?'Best drift of the run':`Drift ${k+1} of ${n}`;$('rmult').textContent='×'+mult.toFixed(1);$('rsub').textContent=`${fmt(points)} points, ${Math.round(deg)}° at ${Math.round(kmh)} km/h`}
+    $('rname').textContent=best?'Mejor derrape de la vuelta':`Derrape ${k+1} de ${n}`;$('rmult').textContent='×'+mult.toFixed(1);$('rsub').textContent=`${fmt(points)} puntos, ${Math.round(deg)}° a ${Math.round(kmh)} km/h`}
   $('rbars').children[k].style.setProperty('--v',through);shade.style.opacity=dark;
 }
 export function setup(h){host=h;$('rback').onclick=leave;$('rphoto').onclick=()=>host.photo()}

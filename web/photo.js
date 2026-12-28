@@ -96,7 +96,7 @@ function letters(W){if(s.logo<3||s.frame==6&&s.logo==4){app().photo_letter(0,0,n
 export function enter(){if(on)return;on=true;busy=false;const keep=s;s=fresh();for(const k of['ratio','frame','logo','details','size','type','film','strength'])s[k]=keep[k];const a=app();a.aim();info=a.photo_info();s.lens=info[0];
   el.hidden=mat.hidden=false;root.classList.add('shoot');bare=false;el.classList.remove('bare');for(const k of['stop','shutter','vignette','grain','glow'])apply(k);apply('film');apply('strength');
   for(const k of['back','az','sun','sky','others','smoke','marks','drops','shutter']){const e=$('pbody').querySelector(`[data-k=${k}]`);if(e)e.hidden=!!info[8]&&k!='others'||k=='back'&&info[2]<.5}
-  turn('camera');place();letters();paint();said(matchMedia('(pointer:coarse)').matches?'Drag to walk round the car, pinch to come closer, tap to focus':'Drag to walk round the car, right-drag to look, scroll to come closer, click to focus. W A S D and Q E move the camera',7000);snap=s.film?3:1}
+  turn('camera');place();letters();paint();said(matchMedia('(pointer:coarse)').matches?'Arrastra para rodear el camión, pellizca para acercarte y toca para enfocar':'Arrastra para rodear el camión, clic derecho para mirar, rueda para acercarte y clic para enfocar. W A S D y Q E mueven la cámara',7000);snap=s.film?3:1}
 export function leave(){if(!on||busy)return;on=false;el.hidden=mat.hidden=true;root.classList.remove('shoot');for(const k of['left','top','width','height','right','bottom'])cv.style[k]='';at=null;held.clear();app().lower();host.size();host.leave()}
 function strip(v=!bare){bare=v;el.classList.toggle('bare',v);place()}
 let mute;function said(t,ms=2600){$('psay').textContent=t;$('psay').classList.add('on');clearTimeout(mute);mute=setTimeout(()=>$('psay').classList.remove('on'),ms)}
@@ -140,13 +140,13 @@ export async function take(){ // the finished picture, frame and all, as a canva
   const px=await a.photo_print(),p=edge[s.frame],m=Math.min(w,h),W=Math.round(w+(p[1]+p[3])*m),H=Math.round(h+(p[0]+p[2])*m),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),X=Math.round(p[3]*m),Y=Math.round(p[0]*m);
   x.putImageData(new ImageData(new Uint8ClampedArray(px.buffer,px.byteOffset,px.length),w,h),X,Y);draw(x,{W,H,x:X,y:Y,w,h});letters();return c}
 export async function save(){
-  if(busy||!on)return;busy=true;el.classList.add('busy');$('psave').firstElementChild.textContent='Developing';snd.cue(40,2,0);
+  if(busy||!on)return;busy=true;el.classList.add('busy');$('psave').firstElementChild.textContent='Revelando';snd.cue(40,2,0);
   try{const c=await take(),type='image/'+s.type,blob=await new Promise(r=>c.toBlob(r,type,.96)),i=about(),name=`afterglow-${(i.car||'photo').toLowerCase()}-${new Date().toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-')}.${s.type=='png'?'png':'jpg'}`;if(!blob)throw Error('The picture was too large for this browser. Try Full HD');
     $('pflash').classList.remove('on');void $('pflash').offsetWidth;$('pflash').classList.add('on');const file=new File([blob],name,{type});shot={name,w:c.width,h:c.height,bytes:blob.size};
     if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});else host.keep(file);
-    said(`Saved ${name}, ${c.width} × ${c.height}`,5000)}
+    said(`Guardada ${name}, ${c.width} × ${c.height}`,5000)}
   catch(e){console.error(e);said(e.message||String(e),6000)}
-  busy=false;el.classList.remove('busy');$('psave').firstElementChild.textContent='Save photo';if(on){place();host.size()}} // the window may have changed meanwhile
+  busy=false;el.classList.remove('busy');$('psave').firstElementChild.textContent='Guardar foto';if(on){place();host.size()}} // the window may have changed meanwhile
 export const last=()=>shot;
 export const set=(k,v)=>{s[k]=v;apply(k);paint()};
 export function setup(h){host=h;furnish();$('psave').onclick=save;$('pclose').onclick=leave;$('phide').onclick=()=>strip(true);$('preset').onclick=()=>{const k=s;s=fresh();s.lens=k.lens;s.size=k.size;s.type=k.type;for(const n of Object.keys(s))if(!['size','type','lens','ratio','frame','logo','details','thirds'].includes(n))apply(n);place();letters();paint()};

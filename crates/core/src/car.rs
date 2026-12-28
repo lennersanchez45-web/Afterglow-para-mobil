@@ -63,6 +63,8 @@ pub struct Tuning {
     pub mass: f32,
     /// Gear length; short gearing shifts and pops more often.
     pub gearing: f32,
+    /// Truck-style cruising, 0..1: steady fast driving keeps most of the sun (instead of only sliding feeding it) and pays a few points per metre. 0 is the pure drift game.
+    pub cruise: f32,
     /// Engine character for the sound synthesiser.
     pub voice: Voice,
 }
@@ -70,7 +72,7 @@ pub struct Tuning {
 pub enum Voice { Four, HighRev, Six, SixTurbo, Rotary, Eight }
 impl Default for Tuning {
     fn default() -> Self {
-        Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, voice: Voice::Four }
+        Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, cruise: 0.0, voice: Voice::Four }
     }
 }
 #[derive(Clone, Copy, Debug, Default)]

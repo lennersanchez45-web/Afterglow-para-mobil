@@ -43,8 +43,8 @@ function meters(v,dt){
   if(t>hold){combo.className=live?'on'+(sliding?' sliding':left<.4?' late':''):'';
     if(live){const w='×'+m.toFixed(m<10&&m%1>.01?(m*10%1>.01?2:1):0);
       if(mul.dataset.w!=w){mul.dataset.w=w;mul.firstElementChild.textContent=w;const[c1,c2,g]=warm(m);combo.style.setProperty('--c1',`rgb(${c1})`);combo.style.setProperty('--c2',`rgb(${c2})`);combo.style.setProperty('--g',g);mul.classList.remove('up','tick');if(Math.floor(m)>Math.floor(last.m))again(mul,'up');else if(m>last.m)again(mul,'tick')}
-      set($('stake'),fmt(stake));set($('links'),sliding?'':'Link the next drift')}}
-  {const n=v[43],b=v[44]>.1,k=b?'burn has':n>=1?'full has':n>.03?'has':'';if(last.nos!=k){$('nos').className=k;last.nos=k}$('tank').firstElementChild.style.transform='scaleX('+n.toFixed(3)+')'}
+      set($('stake'),fmt(stake));set($('links'),sliding?'':'Enlaza otro derrape')}}
+  {const n=v[43],b=v[44]>.1,k=b?'burn has':n>=1?'full has':n>.03?'has':'';if(last.nos!=k){$('nos').className=k;$('tnitro').className=k.replace(' has','');last.nos=k}$('tank').firstElementChild.style.transform='scaleX('+n.toFixed(3)+')'}
   balance(v,dt);bar.style.transform='scaleX('+left.toFixed(3)+')';last.m=m;
   last.pts+=(score-last.pts)*(1-Math.exp(-9*dt));set($('pts'),fmt(Math.abs(score-last.pts)<3?score:last.pts));
   set($('sub'),(v[14]/1000).toFixed(1)+' km');
@@ -61,8 +61,8 @@ function fly(txt){const a=$('stake').getBoundingClientRect(),b=$('pts').getBound
   d.animate([{transform:`translate(${x}px,${y}px) scale(1.25)`},{transform:`translate(${x}px,${y-14}px) scale(1.25)`,offset:.3},{transform:`translate(${X}px,${Y}px) scale(.8)`,opacity:.9}],{duration:620,easing:'cubic-bezier(.5,0,.3,1)'}).onfinish=()=>{d.remove();again($('pts'),'pop')}}
 // How much of all this is shown: 0 everything, 1 chain, angle and speed, 2 nothing.
 const show=n=>{hud.classList.toggle('few',n==1);hud.classList.toggle('none',n==2)};
-const areas=['Coast','Mountain pass','City','Bridge'],front=['Skies clearing','Mist rolling in','Rain','Storm'];
-const on={4:()=>say('Clipping point'),5:()=>say('Switchback'),6:()=>say('Near miss'),13:a=>say(areas[a],1),15:a=>say(a>1?a+' clean corners':'Clean corner'),18:()=>say('Feint'),19:()=>say('Rival ahead',1),20:a=>say(a?'Rival beaten':'Rival got away',1),21:a=>say('Tandem '+a+' s'),31:()=>say('Great save'),32:a=>say(a?'Threaded, just':'Threaded'),33:a=>say(front[a],1),38:a=>a&&say('Golden hour x1.5',1),36:()=>say('Spun out',1),37:()=>say('Nitro full',1),
-  11:a=>{if(mul.dataset.w=='')return;combo.className='on lost';set($('links'),'half kept');set($('stake'),'+'+fmt(a));hold=performance.now()+900;last.m=1},
+const areas=['Costa','Paso de montaña','Ciudad','Puente'],front=['Despejando','Llega la niebla','Lluvia','Tormenta'];
+const on={4:()=>say('Punto de paso'),5:()=>say('Horquilla'),6:()=>say('Casi choque'),13:a=>say(areas[a],1),15:a=>say(a>1?a+' esquinas limpias':'Esquina limpia'),18:()=>say('Amago'),19:()=>say('Rival delante',1),20:a=>say(a?'Rival superado':'Rival escapado',1),21:a=>say('Tándem '+a+' s'),31:()=>say('Gran control'),32:a=>say(a?'Pasaste justo':'Pasaste'),33:a=>say(front[a],1),38:a=>a&&say('Hora dorada ×1.5',1),36:()=>say('Derrape perdido',1),37:()=>say('¡Nitro lleno!',1),
+  11:a=>{if(mul.dataset.w=='')return;combo.className='on lost';set($('links'),'mitad conservada');set($('stake'),'+'+fmt(a));hold=performance.now()+900;last.m=1},
   12:(a,m)=>{if(m<1.5)return;combo.className='on won';set($('stake'),'');set($('links'),'');fly('+'+fmt(a));hold=performance.now()+420;last.m=1}};
 export{show,meters,fresh,say,on,fmt};

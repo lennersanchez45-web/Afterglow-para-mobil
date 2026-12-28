@@ -18,7 +18,7 @@ function fill(){
   set('gname',c.name);set('geng',c.engine);set('gblurb',c.blurb);
   if(!$('row6').children.length)data.cars.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.name;b.onclick=()=>pick(i);$('row6').append(b)});
   [...$('row6').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==data.car));
-  if(!$('gbars').children.length)$('gbars').innerHTML=['Power','Grip','Agility','Forgiving'].map(x=>`<span>${x}</span><i></i>`).join('');
+  if(!$('gbars').children.length)$('gbars').innerHTML=['Potencia','Agarre','Agilidad','Perdón'].map(x=>`<span>${x}</span><i></i>`).join('');
   $('gbars').querySelectorAll('i').forEach((b,i)=>b.style.setProperty('--v',c.stats[i]));
   $('gpaints').replaceChildren(...c.paints.map((p,i)=>{const b=document.createElement('button');b.type='button';b.title=p.name;b.setAttribute('aria-label',p.name);b.setAttribute('aria-pressed',i==c.paint);b.style.setProperty('--p',swatch(p));b.onclick=()=>coat(i);return b}));
   set('gpaint',c.paints[c.paint].name);

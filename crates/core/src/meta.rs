@@ -22,9 +22,9 @@ pub struct CarSpec {
     pub pipe: f32,
     pub tuning: Tuning,
 }
-const T: Tuning = Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, voice: Voice::Four };
+const T: Tuning = Tuning { grip: 20.0, drift_lo: 4.0, drift_hi: 31.0, slip_min: 0.28, slip_max: 0.92, assist: 0.45, turn: 1.0, inertia: 1.0, flick: 0.24, bite: 1.0, power: 1.0, roll: 1.0, stiff: 1.0, mass: 1.0, gearing: 1.0, cruise: 0.0, voice: Voice::Four };
 pub const CARS: [CarSpec; 6] = [
-    CarSpec { name: "Alba", blurb: "Light, balanced, forgiving", cost: 0, wheel: 0, axles: [1.262, -1.262, 0.799, 0.824], exhaust: (2.245, -0.44, false), pipe: 0.285, paint: [0.80, 0.77, 0.71], flake: 0.0, rim: [0.62, 0.40, 0.12], tuning: T },
+    CarSpec { name: "Alba", blurb: "Light, balanced, forgiving", cost: 0, wheel: 0, axles: [1.262, -1.262, 0.799, 0.824], exhaust: (2.245, -0.44, false), pipe: 0.285, paint: [0.80, 0.77, 0.71], flake: 0.0, rim: [0.62, 0.40, 0.12], tuning: Tuning { cruise: 1.0, ..T } },
     // Featherweight: darts in, screams, bounces off the walls.
     CarSpec { name: "Cinder", blurb: "Featherweight. Darts into hairpins and lives at the redline", cost: 250, wheel: 1, axles: [1.2, -1.2, 0.768, 0.795], exhaust: (2.197, -0.44, false), pipe: 0.285, paint: [0.62, 0.05, 0.02], flake: 0.25, rim: [0.75, 0.75, 0.78],
         tuning: Tuning { grip: 21.0, drift_hi: 32.5, assist: 0.40, turn: 1.18, inertia: 0.78, flick: 0.19, bite: 1.08, power: 0.88, roll: 1.35, stiff: 1.15, mass: 0.78, gearing: 0.84, voice: Voice::HighRev, ..T } },

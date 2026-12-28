@@ -1,57 +1,63 @@
 <!doctype html>
-<html lang=en>
+<html lang=es>
 <meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Afterglow</title>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name=theme-color content="#12060f">
+<meta name=apple-mobile-web-app-capable content=yes>
+<meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-status-bar-style content=black-translucent>
+<title>Afterglow — Camiones</title>
 <link rel=preload href=afterglow.ttf as=font type=font/ttf crossorigin>
 <link rel=stylesheet href=hud.css>
-<canvas id=c tabindex=0 aria-label="Afterglow drifting game"></canvas>
+<canvas id=c tabindex=0 aria-label="Afterglow, juego de conducción"></canvas>
 <div id=hud hidden>
-  <div id=sun class=pane><canvas id=sky width=336 height=200 aria-hidden=true></canvas><b id=low>Double score</b></div>
+  <div id=sun class=pane><canvas id=sky width=336 height=200 aria-hidden=true></canvas><b id=low>Puntos dobles</b></div>
   <div id=score class=pane><b id=pts>0</b><div id=under><span id=pips></span><b id=sub>0 km</b></div></div>
   <div id=combo><div id=row><div id=mul><span></span></div><b id=stake></b></div><div id=bar><i></i></div><b id=links></b></div>
   <div id=feed aria-live=polite></div>
   <div id=bend aria-hidden=true><i></i><i></i><i></i></div>
-  <div id=tools><button id=tview type=button>View</button><button id=tphoto type=button>Photo</button></div>
+  <div id=tools><button id=tview type=button aria-label="Cambiar cámara">Vista</button><button id=tphoto type=button aria-label="Modo foto">Foto</button></div>
   <canvas id=arc width=760 height=250 aria-hidden=true></canvas>
   <div id=dash class=pane><div id=spd><b id=kmh>0</b><span>km/h</span><b id=gear>1</b></div><div id=revs aria-hidden=true></div><div id=nos><div id=tank><i></i></div><p><b>Nitro</b><span id=noskey>Shift</span></p></div></div>
   <div id=pad aria-hidden=true>
     <div id=steer>
-      <button id=tleft type=button aria-label="Steer left"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M32 8 L14 24 L32 40" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button id=tright type=button aria-label="Steer right"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M16 8 L34 24 L16 40" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id=tleft type=button aria-label="Girar a la izquierda"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M32 8 L14 24 L32 40" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id=tright type=button aria-label="Girar a la derecha"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M16 8 L34 24 L16 40" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div id=rbtns>
-      <button id=tbrake type=button aria-label="Brake"><svg viewBox="0 0 48 48" aria-hidden=true><circle cx="24" cy="24" r="15" fill="none" stroke-width="5"/><path d="M24 14 v10 l7 5" fill="none" stroke-width="5" stroke-linecap="round"/></svg><span>Freno</span></button>
-      <button id=tgas type=button aria-label="Accelerate"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M14 8 v32 M14 24 h14 M28 10 l10 14 -10 14" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gas</span></button>
+      <button id=tdrift type=button aria-label="Freno de mano y derrape"><svg viewBox="0 0 48 48" aria-hidden=true><path d="M10 40 C13 22 21 11 34 11" fill="none" stroke-linecap="round"/><path d="M28 5 L35 11 L28 17" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Derrape</span></button>
+      <button id=tnitro type=button aria-label="Nitro"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M13.5 2 4.8 13.4h5.7L9 22l9.7-12.2h-6L13.5 2z"/></svg><span>Nitro</span></button>
+      <button id=tbrake type=button aria-label="Freno"><span>Freno</span></button>
+      <button id=tgas type=button aria-label="Acelerador"><span>Gas</span></button>
     </div>
   </div>
 </div>
-<div id=menu><h1>Afterglow</h1><p id=lead>Loading the road</p><p id=why></p><div id=res hidden></div><div id=acts><button id=go disabled>Drive</button><button id=again type=button hidden>Replay</button><button id=cars type=button disabled>Garage</button><button id=snap type=button class=quiet disabled>Photo</button><button id=gfx type=button class=quiet aria-expanded=false aria-controls=opts>Settings</button></div>
+<div id=menu><h1>Afterglow</h1><p id=lead>Cargando la carretera</p><p id=why></p><div id=res hidden></div><div id=acts><button id=go disabled>Conducir</button><button id=again type=button hidden>Repetir</button><button id=cars type=button disabled>Garaje</button><button id=snap type=button class=quiet disabled>Foto</button><button id=gfx type=button class=quiet aria-expanded=false aria-controls=opts>Ajustes</button></div>
   <form id=opts hidden>
-    <fieldset id=vols><legend>Sound</legend><label class=vol>Music<input type=range data-vol=music min=0 max=100 step=5></label><label class=vol>Effects<input type=range data-vol=fx min=0 max=100 step=5></label><label><input type=checkbox id=mute checked><span>Sound on</span></label></fieldset>
-    <fieldset><legend>Quality</legend><label><input type=radio name=q value=0><span>Low</span></label><label><input type=radio name=q value=1><span>Medium</span></label><label><input type=radio name=q value=2><span>High</span></label><label><input type=radio name=q value=3><span>Ultra</span></label></fieldset>
-    <fieldset><legend>Resolution</legend><label><input type=radio name=s value=0><span>Auto, 60 fps</span></label><label><input type=radio name=s value=.5><span>50%</span></label><label><input type=radio name=s value=.75><span>75%</span></label><label><input type=radio name=s value=1><span>Full</span></label></fieldset>
-    <fieldset><legend>Camera</legend><label><input type=radio name=v value=0><span>Chase</span></label><label><input type=radio name=v value=1><span>Low</span></label><label><input type=radio name=v value=2><span>High</span></label><label><input type=radio name=v value=3><span>Bonnet</span></label></fieldset>
-    <fieldset><legend>Meters</legend><label><input type=radio name=h value=0><span>All</span></label><label><input type=radio name=h value=1><span>Fewer</span></label><label><input type=radio name=h value=2><span>None</span></label></fieldset>
-    <fieldset><legend>Frame rate</legend><label><input type=radio name=f value=0><span>Hide</span></label><label><input type=radio name=f value=1><span>Show</span></label></fieldset>
+    <fieldset id=vols><legend>Sonido</legend><label class=vol>Música<input type=range data-vol=music min=0 max=100 step=5></label><label class=vol>Efectos<input type=range data-vol=fx min=0 max=100 step=5></label><label><input type=checkbox id=mute checked><span>Sonido activado</span></label></fieldset>
+    <fieldset><legend>Calidad</legend><label><input type=radio name=q value=0><span>Baja</span></label><label><input type=radio name=q value=1><span>Media</span></label><label><input type=radio name=q value=2><span>Alta</span></label><label><input type=radio name=q value=3><span>Ultra</span></label></fieldset>
+    <fieldset><legend>Resolución</legend><label><input type=radio name=s value=0><span>Auto, 60 fps</span></label><label><input type=radio name=s value=.5><span>50%</span></label><label><input type=radio name=s value=.75><span>75%</span></label><label><input type=radio name=s value=1><span>Completa</span></label></fieldset>
+    <fieldset><legend>Cámara</legend><label><input type=radio name=v value=0><span>Persecución</span></label><label><input type=radio name=v value=1><span>Baja</span></label><label><input type=radio name=v value=2><span>Alta</span></label><label><input type=radio name=v value=3><span>Capó</span></label></fieldset>
+    <fieldset><legend>Indicadores</legend><label><input type=radio name=h value=0><span>Todos</span></label><label><input type=radio name=h value=1><span>Menos</span></label><label><input type=radio name=h value=2><span>Ninguno</span></label></fieldset>
+    <fieldset><legend>Fotogramas</legend><label><input type=radio name=f value=0><span>Ocultar</span></label><label><input type=radio name=f value=1><span>Mostrar</span></label></fieldset>
     <p id=res2></p></form><p id=keys></p></div>
 <div id=garage hidden>
-  <nav id=row6 aria-label="Cars"></nav>
-  <section id=card><h2 id=gname></h2><p id=geng></p><p id=gblurb></p><div id=gbars></div><div id=gpaints role=group aria-label="Paint"></div><p id=gpaint></p>
-    <div id=gacts><button id=gdrive type=button>Drive</button><button id=grev type=button class=quiet>Rev</button><button id=gphoto type=button class=quiet>Photo</button><button id=gback type=button class=quiet>Back</button></div></section>
+  <nav id=row6 aria-label="Camiones"></nav>
+  <section id=card><h2 id=gname></h2><p id=geng></p><p id=gblurb></p><div id=gbars></div><div id=gpaints role=group aria-label="Pintura"></div><p id=gpaint></p>
+    <div id=gacts><button id=gdrive type=button>Conducir</button><button id=grev type=button class=quiet>Acelerar</button><button id=gphoto type=button class=quiet>Foto</button><button id=gback type=button class=quiet>Volver</button></div></section>
 </div>
 <div id=shade aria-hidden=true></div>
 <div id=replay hidden>
   <div id=rhead><b id=rname></b><b id=rmult></b><span id=rsub></span></div>
-  <div id=rfoot><div id=rbars></div><button id=rphoto type=button>Photo</button><button id=rback type=button>Back</button></div>
+  <div id=rfoot><div id=rbars></div><button id=rphoto type=button>Foto</button><button id=rback type=button>Volver</button></div>
 </div>
 <canvas id=mat hidden aria-hidden=true></canvas>
 <div id=photo hidden>
-  <section id=panel aria-label="Photo mode">
-    <header><h2>Photo</h2><button id=phide type=button>Hide</button><button id=pclose type=button>Done</button></header>
-    <div id=ptabs role=tablist><button type=button role=tab data-tab=camera>Camera</button><button type=button role=tab data-tab=scene>Scene</button><button type=button role=tab data-tab=film>Film</button><button type=button role=tab data-tab=frame>Frame</button></div>
+  <section id=panel aria-label="Modo foto">
+    <header><h2>Foto</h2><button id=phide type=button>Ocultar</button><button id=pclose type=button>Listo</button></header>
+    <div id=ptabs role=tablist><button type=button role=tab data-tab=camera>Cámara</button><button type=button role=tab data-tab=scene>Escena</button><button type=button role=tab data-tab=film>Película</button><button type=button role=tab data-tab=frame>Marco</button></div>
     <div id=pbody></div>
-    <footer><button id=preset type=button>Reset</button><button id=psave type=button><span>Save photo</span></button></footer>
+    <footer><button id=preset type=button>Restablecer</button><button id=psave type=button><span>Guardar foto</span></button></footer>
   </section>
   <i id=pmark aria-hidden=true></i><p id=psay role=status></p><i id=pflash aria-hidden=true></i>
 </div>

@@ -330,11 +330,11 @@ impl Game {
     pub fn verdict(&self) -> (&'static str, String) {
         let s = &self.stats;
         let share = |i: usize| (100.0 * s.lost[i] / s.lost.iter().sum::<f32>().max(1e-3)).round();
-        if share(1) >= 30.0 { ("Too many hits", format!("They took {:.0}% of your light. Sliding wins it back.", share(1))) }
-        else if share(2) >= 20.0 { ("Too many spins", format!("They took {:.0}% of your light. Counter-steer sooner to hold the slide.", share(2))) }
-        else if s.slow > 0.3 * self.time { ("Too slow to slide", "Stay on the gas: only sliding keeps the sun up.".into()) }
-        else if s.drift_metres < 0.2 * s.distance { ("Not enough sliding", "Only sliding keeps the sun up.".into()) }
-        else { ("The sun went down", String::new()) }
+        if share(1) >= 30.0 { ("Demasiados golpes", format!("Se llevaron el {:.0}% de tu luz. Derrapar la recupera.", share(1))) }
+        else if share(2) >= 20.0 { ("Demasiados trompos", format!("Se llevaron el {:.0}% de tu luz. Contravolantea antes para aguantar el derrape.", share(2))) }
+        else if s.slow > 0.3 * self.time { ("Demasiado lento para derrapar", "Mantén el acelerador: solo derrapar mantiene el sol arriba.".into()) }
+        else if s.drift_metres < 0.2 * s.distance { ("Sin derrapar lo suficiente", "Solo derrapar mantiene el sol arriba.".into()) }
+        else { ("El sol se apagó", String::new()) }
     }
     fn crash(&mut self, hard: f32) {
         self.stats.crashes += 1;
@@ -442,8 +442,13 @@ impl Game {
             let linger = lerp(0.5, 1.0, smooth(0.0, 0.22, self.light));
             let wait = if self.mercy > MERCY - 3.0 { lerp(0.25, 1.0, ramp) } else { 1.0 } * smooth(2.0, 14.0, self.time).max(0.15);
             let by = (wait * lerp(0.024, 0.100, ramp) * if self.twist == Twist::GoldenHour { 0.75 } else { 1.0 } * linger * dt).min(self.light);
+            // A truck is no drift car: holding a clean, brisk pace keeps most of the sun up and pays a few points per metre.
+            // Sliding still wins far more, and stopping, crashing or spinning still lets the light go out.
+            let cruise = self.car.tuning.cruise * smooth(6.0, 18.0, v) * if self.car.spun || self.grace > 0.0 { 0.0 } else { 1.0 };
+            let by = by * (1.0 - 0.92 * cruise);
             self.light -= by;
             self.stats.lost[0] += by;
+            if cruise > 0.0 && !sliding { self.score += v * dt * 1.8 * cruise * double; }
             if v < 9.0 { self.stats.slow += dt; }
         } else {
             self.light = damp(self.light, 0.62 + 0.3 * (self.time * 0.05).sin(), 0.5, dt);
