@@ -124,7 +124,7 @@ pub struct Camera { pub pos: Vec3, pub look: Vec3, pub fov: f32, pub roll: f32, 
     /// Where the player likes to sit: 0 behind the car, 1 close and low, 2 far and high, 3 on the bonnet.
     pub view: u8, seat: [f32; 4], turn: f32, pub free: f32, pub free_y: f32 }
 /// How far back and how high each view is, what height it aims at, and how much wider its lens is.
-const SEATS: [[f32; 4]; 4] = [[2.5, 4.2, 1.6, 0.0], [0.5, 3.0, 1.8, 5.0], [6.0, 6.5, 1.4, -5.0], [2.5, 4.2, 1.6, 0.0]];
+const SEATS: [[f32; 4]; 4] = [[3.5, 5.2, 1.7, 0.0], [1.0, 3.4, 2.0, 5.0], [7.0, 7.5, 1.5, -5.0], [3.5, 5.2, 1.7, 0.0]];
 /// The eye on the bonnet of each car (by engine voice), from the middle of the car: forwards and up. Just ahead of the windscreen.
 const BONNET: [Vec2; 6] = [Vec2::new(0.62, 1.15), Vec2::new(0.55, 1.14), Vec2::new(0.62, 1.13), Vec2::new(0.95, 1.18), Vec2::new(0.45, 1.10), Vec2::new(0.92, 1.18)];
 /// Where the body of a car is, leaning and diving on its springs. Its own +x points forwards.

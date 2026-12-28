@@ -33,7 +33,7 @@ function input(){ // steer -1..1, brake kick, brake 0..1, throttle 0..1
   if(q.has('bot')){const[s,d,b,g]=app.bot();return[s,!!d,b,g,!!app.bot()[4]]}
   const k=(...c)=>c.some(x=>down.has(x));let s=(k('ArrowRight','KeyD')?1:0)-(k('ArrowLeft','KeyA')?1:0)||tch.sv,d=k('Space')||tch.drift,n=k('ShiftLeft','ShiftRight')||tch.nitro,b=k('ArrowDown','KeyS')||tch.brake?1:0,gas=k('ArrowUp','KeyW')||tch.gas?1:0;
   for(const g of navigator.getGamepads?.()||[])if(g){const x=g.axes[0]||0;if(Math.abs(x)>.08)s=Math.sign(x)*((Math.abs(x)-.08)/.92)**1.3;d||=g.buttons[0]?.pressed||g.buttons[5]?.pressed;n||=g.buttons[1]?.pressed||g.buttons[2]?.pressed;gas=Math.max(gas,g.buttons[7]?.value||0);b=Math.max(b,g.buttons[6]?.value||0);break}
-  const now=performance.now(),dt=Math.min(.05,(now-(tch.lt||now))/1000);tch.lt=now;tch.sv=Math.max(-1,Math.min(1,tch.sv+((tch.arrow?tch.arrow*3.2:-tch.sv*4.5)*dt)));tch.gv=Math.max(0,Math.min(1,tch.gv+(gas?dt*1.6:-dt*2.2)));tch.bv=Math.max(0,Math.min(1,tch.bv+(b?dt*2.4:-dt*3.2)));if(tch.bv>.05)tch.gv=0;if(tch.gv>.1)asked=now;return[s,d,tch.bv,tch.gv,n];
+  const now=performance.now(),dt=Math.min(.05,(now-(tch.lt||now))/1000);tch.lt=now;tch.sv=Math.max(-1,Math.min(1,tch.sv+((tch.arrow?tch.arrow*1.6:-tch.sv*2.2)*dt)));tch.gv=Math.max(0,Math.min(1,tch.gv+(gas?dt*0.55:-dt*0.9)));tch.bv=Math.max(0,Math.min(1,tch.bv+(b?dt*1.1:-dt*1.8)));if(tch.bv>.05)tch.gv=0;if(tch.gv>.1)asked=now;return[s,d,tch.bv,tch.gv,n];
 }
 // --- run ---
 let app,ready=false,playing=false,shown=0;
